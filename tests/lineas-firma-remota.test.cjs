@@ -93,6 +93,10 @@ function entorno(filasIniciales, filasInsp) {
     LineasCaptura: {
       _registroPlantilla: (fila) => Object.assign({}, fila),
       _documentoHtml: (fila, esInspeccion) => (esInspeccion ? 'inspeccion-celular' : 'responsiva-celular'),
+      _patronPdf: (fila, esInspeccion) => {
+        const ruta = fila[esInspeccion ? 'PATRON' : 'CONTRASEÑA'];
+        return { marcador: esInspeccion ? 'PATRON' : 'CONTRASEÑA', blob: ruta ? { patronDe: ruta } : null };
+      },
       datosHtml: (fila) => Object.assign({ _de: 'responsiva' }, fila),
       datosInspeccionHtml: (fila) => Object.assign({ _de: 'inspeccion' }, fila),
       generarPdf: (tipo, id, forzar, usuario, firmasNuevas) => {
@@ -269,7 +273,19 @@ test('vistaPrevia: arma un PDF con lo que ya hay, sin guardar nada (se tira ense
   assert.match(pdfsHtml[0].datos.COMENTARIO, /^un comentario \(VISTA PREVIA/);
   assert.ok(pdf.base64);
   assert.equal(drive.size, antes, 'el PDF de la vista previa se tira enseguida, no queda en Drive');
+  assert.equal(pdfsHtml[0].imagenes['CONTRASEÑA'], undefined, 'sin patrón en la fila, la casilla queda vacía');
   assert.throws(() => F.vistaPrevia(DOC, 'no-existe'), /no es válida/);
+});
+
+test('vistaPrevia: lleva el patrón del equipo, igual que el PDF final (usuario, 30-nov)', () => {
+  const vence = new Date(Date.now() + 86400000);
+  const { F, DOC, pdfsHtml } = entorno([
+    { ID: 'RES-1', CONTRASEÑA: '1-5-9', 'PIN EQUIPO': 'PATRON', 'TOKEN FIRMA': 'tok-a', 'TOKEN FIRMA EXPIRA': vence },
+  ]);
+  F.vistaPrevia(DOC, 'tok-a');
+  assert.equal(pdfsHtml[0].imagenes['CONTRASEÑA'].patronDe, '1-5-9');
+  const fuente = read('src/services/lineas/LineasFirmaRemota.gs');
+  assert.match(fuente, /const patron = LineasCaptura\._patronPdf\(fila, esInspeccion\);/, 'el mismo cálculo que generarPdf');
 });
 
 test('regenerarLiga: solo si ese rol tenía liga (no presencial) y el documento sigue PENDIENTE', () => {

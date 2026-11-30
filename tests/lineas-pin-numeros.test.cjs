@@ -136,7 +136,8 @@ test('un solo bloqueo: con PIN, contraseña o sin bloqueo el patrón se borra al
   assert.match(captura, /valores\['PATRON'\] = String\(datos\.patron\);\s*if \(LineasUtil\.bloqueoSinPatron\(datos\)\) valores\['PATRON'\] = '';/, 'inspección');
   assert.match(captura, /valores\['CONTRASEÑA'\] = String\(datos\.patron\);\s*if \(!sinEquipo && LineasUtil\.bloqueoSinPatron\(datos\)\) valores\['CONTRASEÑA'\] = '';/, 'responsiva');
   assert.match(captura, /if \(LineasUtil\.bloqueoSinPatron\(datos\)\) \{ copia\['PATRON'\] = ''; copia\['PIN EQUIPO'\] = valores\['PIN EQUIPO'\] \|\| ''; \}/, 'responsiva → equipo');
-  assert.match(captura, /const rutaPatron = LineasUtil\.patronVigente\(col\('PIN EQUIPO'\), col\(colPatron\)\);/, 'PDF');
+  assert.match(captura, /const rutaPatron = LineasUtil\.patronVigente\(col\('PIN EQUIPO'\), col\(esInspeccion \? 'PATRON' : 'CONTRASEÑA'\)\);/, 'PDF');
+  assert.match(captura, /const patron = firmas && firmas\.patron \? blobBase64_\(firmas\.patron, 'patron\.png'\) : patronDeFila_\(fila, esInspeccion\);/, 'PDF final y vista previa: el mismo cálculo');
   assert.match(read('src/services/lineas/LineasRegistros.gs'), /if \(LineasUtil\.bloqueoSinPatron\(datos\) && 'PATRON' in valores\) valores\['PATRON'\] = '';/, 'Editar');
   const repo = read('src/services/lineas/LineasRepo.gs');
   assert.equal((repo.match(/patronRuta: LineasUtil\.patronVigente\(col\(f, 'PIN EQUIPO'\), col\(f, 'PATRON'\)\) \|\| null/g) || []).length, 2, 'ficha e inspección');

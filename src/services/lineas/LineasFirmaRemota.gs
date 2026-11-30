@@ -260,9 +260,12 @@ const LineasFirmaRemota = (function () {
     });
     // El principal: <<FIRMA RESPONSABLE>> o <<FIRMA RESPONSABLE 1>> según la plantilla (igual que LineasCaptura.generarPdf)
     if (imagenesBlob['FIRMA RESPONSABLE']) imagenesBlob['FIRMA RESPONSABLE 1'] = imagenesBlob['FIRMA RESPONSABLE'];
+    const esInspeccion = doc.tipoPdf === 'INSPECCION';
+    // El patrón del equipo, igual que en el PDF final (usuario, 30-nov: la vista previa lo dejaba en blanco)
+    const patron = LineasCaptura._patronPdf(fila, esInspeccion);
+    if (patron.blob) imagenesBlob[patron.marcador] = patron.blob;
     const carpeta = DriveUtils.carpetaEnRaiz(doc.carpetaTemp);
     // El mismo camino que el PDF final (LineasCaptura.generarPdf): en HTML si PdfHtml lo enciende, si no con el Doc
-    const esInspeccion = doc.tipoPdf === 'INSPECCION';
     const docHtml = LineasCaptura._documentoHtml(filaVista, esInspeccion);
     const nombre = 'vista previa ' + Utilities.getUuid() + '.pdf';
     const pdf = PdfHtml.encendido(docHtml)
