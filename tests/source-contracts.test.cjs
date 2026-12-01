@@ -221,7 +221,7 @@ test('el alta y edición de LINEAS TELEFONICAS sigue LINEAS TELEFONICAS_Form del
   const LineasUtil = new Function('LineasDatos', 'LineasArchivos', read('src/services/lineas/LineasUtil.gs') + '; return LineasUtil;')({}, {});
   const Reg = new Function('LineasRepo', 'CacheService', 'Utilities', 'SpreadsheetApp', 'Config', 'LineasUtil',
     reg + '; return LineasRegistros;')(
-    { CATALOGO: { tipos: ['EQUIPO', 'LINEA'], estatusLinea: ['USO', 'DISPONIBLE'], estatusEquipo: ['USO'] }, TIPOS_CON_EQUIPO: { 'EQUIPO': 'CELULAR', 'EQUIPO + SIM': 'CELULAR', 'MODEM': 'MODEM', 'BANDA ANCHA': 'BANDA_ANCHA' } },
+    { CATALOGO: { tipos: ['EQUIPO', 'LINEA'], estatusLinea: ['USO', 'DISPONIBLE'], estatusEquipo: ['USO'] }, TIPOS_CON_EQUIPO: { 'EQUIPO': 'CELULAR', 'EQUIPO + SIM': 'CELULAR', 'MODEM': 'MODEM', 'BANDA ANCHA': 'BANDA_ANCHA', 'CAMARA': 'CAMARA' } },
     { getScriptCache: () => ({ get: () => '', put: () => {} }) },
     { formatDate: () => '2026-09-24' }, {}, {}, LineasUtil);
   const titulos = (els) => els.filter((e) => e.tipo === 'titulo').map((e) => e.texto);
@@ -247,14 +247,29 @@ test('el alta y edición de LINEAS TELEFONICAS sigue LINEAS TELEFONICAS_Form del
   const edicion = Reg._elementos({ TIPO: 'EQUIPO', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false });
   assert.equal(campo(edicion, 'NUCO').valor, '0005');
   assert.ok(campo(edicion, 'NUCO').soloLectura && campo(edicion, 'FOLIO').soloLectura && !campo(edicion, 'TIPO'));
-  assert.equal(campo(edicion, 'TIPO DE EQUIPO').control, 'lista');
-  assert.deepEqual([...campo(edicion, 'TIPO DE EQUIPO').opciones], ['CELULAR', 'MODEM', 'CAMARA']);
-  assert.equal(campo(edicion, 'TIPO DE EQUIPO').valor, 'CELULAR');
-  assert.equal(campo(Reg._elementos({ TIPO: 'BANDA ANCHA', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false }), 'TIPO DE EQUIPO').valor, 'MODEM');
-  assert.equal(campo(Reg._elementos({ TIPO: 'EQUIPO', 'TIPO DE EQUIPO': 'CAMARA', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false }), 'TIPO DE EQUIPO').valor, 'CAMARA');
-  assert.deepEqual(campo(edicion, 'CONTRASEÑA MODEM').mostrar, { campo: 'TIPO DE EQUIPO', igual: 'MODEM' });
+  // 1-dic: «solo deben salir» los cinco TIPOS; una CAMARA que ya existe conserva el suyo
+  assert.equal(campo(edicion, '_TIPO').control, 'lista');
+  assert.deepEqual([...campo(edicion, '_TIPO').opciones], ['EQUIPO', 'EQUIPO + SIM', 'EQUIPO + SIM BASICO', 'BANDA ANCHA', 'MODEM']);
+  assert.equal(campo(edicion, '_TIPO').valor, 'EQUIPO');
+  assert.equal(campo(Reg._elementos({ TIPO: 'BANDA ANCHA', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false }), '_TIPO').valor, 'BANDA ANCHA');
+  assert.deepEqual([...campo(Reg._elementos({ TIPO: 'CAMARA', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false }), '_TIPO').opciones].pop(), 'CAMARA');
+  assert.ok(!campo(edicion, 'TIPO DE EQUIPO'));
+  assert.deepEqual(campo(edicion, 'CONTRASEÑA MODEM').mostrar, { o: [{ campo: '_TIPO', igual: 'MODEM' }, { campo: '_TIPO', igual: 'BANDA ANCHA' }] });
+  // Al guardar: al tipo de equipo y al de su línea; lo imposible truena
+  const TC = Reg._tipoCorregido;
+  const conL = { TIPO: 'EQUIPO + SIM', 'NUMERO TELEFONO': '4421090805', 'TIPO DE LINEA': 'PLAN', 'ESTATUS LINEA': 'USO' };
+  assert.deepEqual(TC('EQUIPO + SIM', conL, {}), {});
+  assert.deepEqual(TC('EQUIPO + SIM BASICO', conL, {}), { 'TIPO DE LINEA': 'SIM BASICO' });
+  assert.deepEqual(TC('BANDA ANCHA', conL, {}), { 'TIPO DE EQUIPO': 'MODEM', 'TIPO DE LINEA': 'BANDA ANCHA' });
+  assert.deepEqual(TC('MODEM', conL, {}), { 'TIPO DE EQUIPO': 'MODEM' });
+  assert.deepEqual(TC('EQUIPO + SIM', { TIPO: 'BANDA ANCHA', 'NUMERO TELEFONO': '1', 'TIPO DE LINEA': 'BANDA ANCHA' }, {}), { 'TIPO DE EQUIPO': 'CELULAR', 'TIPO DE LINEA': 'PLAN' });
+  assert.throws(() => TC('EQUIPO', conL, {}), /EQUIPO es sin línea/);
+  const sinL = { TIPO: 'EQUIPO' };
+  assert.deepEqual(TC('MODEM', sinL, {}), { 'TIPO DE EQUIPO': 'MODEM' });
+  assert.throws(() => TC('EQUIPO + SIM', sinL, {}), /lleva línea/);
+  assert.deepEqual(TC('EQUIPO + SIM BASICO', sinL, { 'NUMERO TELEFONO': '4420000000' }), { 'TIPO DE LINEA': 'SIM BASICO' });
   // El alta no lo trae: el TIPO sigue calculado
-  assert.ok(!campo(altaEquipo, 'TIPO DE EQUIPO'));
+  assert.ok(!campo(altaEquipo, '_TIPO'));
   // La línea de un módem también puede ser BANDA ANCHA; la de un celular, no
   const lineaModem = { TIPO: 'MODEM', 'NUMERO TELEFONO': '4421090805', 'TIPO DE LINEA': 'PLAN' };
   assert.ok(campo(Reg._elementos(lineaModem, {}, { correo: 'x@y.z' }, Reg._contextoEdicion(lineaModem, 'LINEA')), 'TIPO DE LINEA').opciones.indexOf('BANDA ANCHA') >= 0);
@@ -1406,7 +1421,7 @@ test('NUCO siempre a 4 dígitos (tabla, ficha, bitácoras, historial y Excel)', 
   const repo = read('src/services/lineas/LineasRepo.gs');
   assert.match(repo, /if \(c === 'NUCO'\) return LineasUtil\.nucoVisible\(v\);/);
   assert.match(repo, /nuco: txt\(col\(f, 'NUCO'\)\) === null \? null : LineasUtil\.nucoVisible\(col\(f, 'NUCO'\)\),/);
-  assert.match(repo, /const CLAVE_INDICE = 'indice_telefonia_v15';/);
+  assert.match(repo, /const CLAVE_INDICE = 'indice_telefonia_v16';/);
   assert.match(read('src/services/lineas/LineasExportar.gs'), /return LineasUtil\.nucoVisible\(valor\);/);
 });
 

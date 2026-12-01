@@ -89,10 +89,10 @@ const LineasRepo = (function () {
     'dg', 'ultimaCompania', 'noEmpleado', 'idPersona'];
   // numerosAnteriores: los que tuvo la línea por un cambio de número (8-oct); la búsqueda de la tabla los encuentra
   const COLS_INDICE_LINEAS = ['id', 'numero', 'sim', 'compania', 'estatus', 'equipoId', 'nucoEquipo', 'responsable', 'departamento', 'suelta', 'tipoHoja',
-    'numerosAnteriores', 'dg', 'noEmpleado', 'idPersona'];
+    'numerosAnteriores', 'dg', 'noEmpleado', 'idPersona', 'cuentaPadre', 'cuenta'];
   // noEmpleado / idPersona del responsable: Gestión de Activos desempata con ellos a los homónimos (usuario, 12-nov)
   const SEG_CACHE_INDICE = 30 * 60;
-  const CLAVE_INDICE = 'indice_telefonia_v15'; // v15: noEmpleado e idPersona del responsable (12-nov); v14: ultimaCompania del equipo sin línea (5-nov); v13: sin ubicación en estatus finales (22-oct); v12: dg, Dirección General (21-oct; pendiente 8.16); v11: sin ESTATUS GENERAL en la vista (21-oct); v10: panel (su renglón abierto en Resguardos, 20-oct; pendiente 3.12); v9: responsable en blanco en estatus finales (16-oct); v8: «Antes D-004» con su texto, no «004» (13-oct); v7: SIM BASICO en vez de LINEA BASICA (12-oct); v6: numerosAnteriores en las líneas (8-oct); v5: oficinas AGS / MTY / SLP (3-oct)
+  const CLAVE_INDICE = 'indice_telefonia_v16'; // v16: cuentaPadre y cuenta (hija) de la línea, para Detalles (1-dic); v15: noEmpleado e idPersona del responsable (12-nov); v14: ultimaCompania del equipo sin línea (5-nov); v13: sin ubicación en estatus finales (22-oct); v12: dg, Dirección General (21-oct; pendiente 8.16); v11: sin ESTATUS GENERAL en la vista (21-oct); v10: panel (su renglón abierto en Resguardos, 20-oct; pendiente 3.12); v9: responsable en blanco en estatus finales (16-oct); v8: «Antes D-004» con su texto, no «004» (13-oct); v7: SIM BASICO en vez de LINEA BASICA (12-oct); v6: numerosAnteriores en las líneas (8-oct); v5: oficinas AGS / MTY / SLP (3-oct)
   /**
    * Vista de tabla LINEAS TELEFONICAS del AppSheet: sus columnas en su orden (ViewDefinition.ColumnOrder; ID va
    * oculta y "No EMPLEADO" / "NO EMPLEADO" es la misma columna). FOLIO es fórmula del AppSheet. Sin ESTATUS GENERAL (usuario,
@@ -245,7 +245,7 @@ const LineasRepo = (function () {
     return [linea._id, linea.numero || null, linea.sim || null, linea.compania || null, linea.estatus || null, linea.equipoId || null,
       equipo ? equipo.nuco || null : linea.nucoLegado || null, dg ? LineasDG.ETIQUETA : r.nombre || null, r.departamento || null, !linea.equipoId,
       ((equipo || linea).legado || {}).tipo || null, anteriores.length ? anteriores.join(' · ') : null, dg,
-      dg ? null : r.noEmpleado || null, dg ? null : r.idPersona || null];
+      dg ? null : r.noEmpleado || null, dg ? null : r.idPersona || null, linea.cuentaPadre || null, linea.cuenta || null];
   }
 
   // ---------------- Números de una línea (cambio de número, 8-oct) ----------------

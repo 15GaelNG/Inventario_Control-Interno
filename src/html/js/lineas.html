@@ -1460,16 +1460,6 @@
     function tipoAutomatico(v, ctx) {
       const txt = (c) => String((v || {})[c] || '').trim().toUpperCase();
       const vacio = (x) => !x || ['N/A', 'NA', 'NO APLICA', '-', 'SOLO LINEA', 'SIN EQUIPO'].indexOf(x) >= 0;
-      // Corregir equipo con «Tipo de equipo» (usuario, 30-nov): el TIPO sale de lo elegido y de su línea, como al guardar
-      // (LineasLectura.tipoViejo_). La línea que no está en el formulario la dice el servidor (ctx.conLinea, ctx.tipoLinea)
-      if (v && Object.prototype.hasOwnProperty.call(v, 'TIPO DE EQUIPO') && ctx && !ctx.nuevo) {
-        const conL = (!!ctx.conLinea || !vacio(txt('NUMERO TELEFONO')) || !vacio(txt('NUMERO SIM'))) && txt('ESTATUS LINEA') !== 'CANCELADA';
-        const tl = txt('TIPO DE LINEA') || String(ctx.tipoLinea || '').toUpperCase();
-        const te = txt('TIPO DE EQUIPO');
-        if (te === 'MODEM') return conL && tl === 'BANDA ANCHA' ? 'BANDA ANCHA' : 'MODEM';
-        if (te === 'CAMARA') return 'CAMARA';
-        return !conL ? 'EQUIPO' : (tl === 'SIM BASICO' ? 'EQUIPO + SIM BASICO' : 'EQUIPO + SIM');
-      }
       if (ctx && ctx.historico) return ctx.tipoInicial || '';
       const conLinea = (!vacio(txt('NUMERO TELEFONO')) || !vacio(txt('NUMERO SIM'))) && txt('ESTATUS LINEA') !== 'CANCELADA';
       const basica = txt('TIPO DE LINEA') === 'SIM BASICO';

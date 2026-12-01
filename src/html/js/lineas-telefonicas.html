@@ -639,7 +639,11 @@
           ]) +
           seccion('card-sim', 'Línea', [
             campo('Número', celdaNumero, !!suLinea && !!numero), campo('SIM', v('NUMERO SIM') || r.sim), campo('Compañía', r.compania || v('COMPAÑIA')),
-            campo('Razón social', v('RAZON SOCIAL')), campo('Costo del plan', Formato.moneda(v('COSTO PLAN'))),
+            campo('Razón social', v('RAZON SOCIAL')),
+            // Las cuentas del proveedor (usuario, 1-dic): del índice de líneas, el de este registro o el de su línea
+            campo('Cuenta padre', (tipo === 'linea' ? r : suLinea || {}).cuentaPadre),
+            campo('Cuenta hija', (tipo === 'linea' ? r : suLinea || {}).cuenta),
+            campo('Costo del plan', Formato.moneda(v('COSTO PLAN'))),
             campo('Fin del adendum', finPlan ? esc(fecha(finPlan) || finPlan) + ' ' + chipAdendum(finPlan) : '', true),
           ]) +
           (v('COMENTARIOS') ? seccion('message-square-text', 'Comentarios', ['<p class="ln-vr-comentario">' + esc(v('COMENTARIOS')) + '</p>']) : '');
