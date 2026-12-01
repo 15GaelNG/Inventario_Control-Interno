@@ -164,7 +164,7 @@ test('la responsiva pasa a la línea el PIN de WhatsApp', () => {
   assert.ok(resp.indexOf("if (hecho) obj = objetivoCaptura_(ref);") < resp.indexOf("copia['PIN WHATSAPP']"));
   // PIN WHATSAPP va a la hoja EQUIPOS (usuario, 13-oct; pendiente 2.25) y se borra cuando la línea deja al equipo
   const esc = read('src/services/lineas/LineasEscritura.gs');
-  assert.match(esc, /'NUCO': 'NUCO', 'PIN WHATSAPP': 'PIN WHATSAPP' \};/);
+  assert.match(esc, /const A_EQUIPO = \{[^}]*'NUCO': 'NUCO', 'PIN WHATSAPP': 'PIN WHATSAPP',/);
   assert.doesNotMatch(esc, /'RAZON SOCIAL': 'RAZON SOCIAL', 'PIN WHATSAPP'/);
   assert.match(esc, /function sinPinWhatsapp_\(e, campos\)/);
 });

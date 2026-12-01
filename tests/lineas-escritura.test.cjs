@@ -82,6 +82,29 @@ test('corregir datos del aparato: solo cambia EQUIPOS y la asignación sigue igu
   assert.ok(!t.escrituras.some(([n]) => n === 'LINEAS TELEFONICAS'));
 });
 
+test('corregir el tipo de equipo (usuario, 30-nov): cambia EQUIPOS y el TIPO del registro sale de eso y de su línea', () => {
+  const t = cargar(BASE);
+  assert.strictEqual(t.registro('EQU-1')['TIPO'], 'EQUIPO + SIM');
+  const r = t.guardar('EQU-1', { 'TIPO DE EQUIPO': 'MODEM' });
+  assert.strictEqual(t.hojas.EQUIPOS[0]['TIPO DE EQUIPO'], 'MODEM');
+  assert.deepStrictEqual(r.campos.map((c) => c.campo), ['TIPO DE EQUIPO'], 'queda en el historial');
+  assert.strictEqual(t.hojas.ASIGNACIONES.length, 3, 'la asignación y la línea siguen igual');
+  assert.strictEqual(t.hojas.LINEAS[0]['TIPO DE LINEA'], 'PLAN');
+  t.olvidar();
+  assert.strictEqual(t.registro('EQU-1')['TIPO'], 'MODEM');
+  // Con la línea BANDA ANCHA, el módem es BANDA ANCHA; sin línea (EQU-2 tiene LIN-B), una cámara es CAMARA
+  t.guardar('EQU-1', { 'TIPO DE LINEA': 'BANDA ANCHA' });
+  t.olvidar();
+  assert.strictEqual(t.registro('EQU-1')['TIPO'], 'BANDA ANCHA');
+  t.guardar('EQU-2', { 'TIPO DE EQUIPO': 'CAMARA' });
+  t.olvidar();
+  assert.strictEqual(t.registro('EQU-2')['TIPO'], 'CAMARA');
+  // Y de regreso a celular, con la línea básica: EQUIPO + SIM BASICO
+  t.guardar('EQU-1', { 'TIPO DE EQUIPO': 'CELULAR', 'TIPO DE LINEA': 'SIM BASICO' });
+  t.olvidar();
+  assert.strictEqual(t.registro('EQU-1')['TIPO'], 'EQUIPO + SIM BASICO');
+});
+
 test('corregir sede o puesto edita la asignación vigente', () => {
   const t = cargar(BASE);
   const r = t.guardar('EQU-1', { 'SEDE': 'MERIDA', 'JEFE DIRECTO': 'ALGUIEN' });

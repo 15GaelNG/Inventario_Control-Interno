@@ -47,7 +47,7 @@
           const elementos = conSelectorBloqueo(form.elementos);
           const valorDe = (c) => ((elementos.filter((e) => e.columna === c)[0] || {}).valor) || '';
           const ctx = { nuevo: form.nuevo, id: id, tipoInicial: form.tipo || '', parte: form.parte, historico: !!form.historico,
-            nuco: form.nuevo ? '' : valorDe('NUCO'), inicial: {} };
+            nuco: form.nuevo ? '' : valorDe('NUCO'), inicial: {}, conLinea: !!form.conLinea, tipoLinea: form.tipoLinea || '' };
           elementos.forEach((e) => { if (e.tipo === 'campo') ctx.inicial[e.columna] = String(e.valor === undefined || e.valor === null ? '' : e.valor); });
           captura.contexto = { formulario: elementos };
           $('#ln-captura-subtitulo', raiz).textContent = !id ? '' : (form.parte === 'LINEA'
