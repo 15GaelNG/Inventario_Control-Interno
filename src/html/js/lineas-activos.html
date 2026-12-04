@@ -5,16 +5,31 @@
    */
   (function () {
     'use strict';
-    const { $, TIPO_EQUIPO, abrirPanelLateral, cargarColaboradores, cargarIndice, chip, deOtroModulo, esc,
+    const { $, TIPO_EQUIPO, abrirPanelLateral, cargarColaboradores, cargarIndice, chip, esc,
       filasComoObjetos, guion, ico, icono, mensajeError, miles, montaje, normal, pintarIconos } = Lineas.comun;
     const { irARegistro } = Lineas;
 
+    /** Las listas de los otros módulos (Vehículos, Hologramas, Uber, Cajas chicas): el servidor las deja leer con el
+     *  permiso de Gestión de Activos (leenTambien), así que se piden siempre, tenga o no la persona esos módulos
+     *  (Capital Humano solo tiene esta pantalla, 4-dic). Si una falla, su tarjeta sale vacía. */
+    const listaDeOtroModulo = (api) => callServerCacheado(api, state.token).catch(() => []);
     /** apiListarVehiculosResumen manda JSON.stringify (arreglo grande con Date, google.script.run
      *  lo pierde a veces si no -- mismo patrón que app-panorama-vehiculos.html), a diferencia de
      *  Hologramas/Uber/Cajas chicas, que sí regresan el arreglo directo: hay que parsearlo antes de
      *  usarlo (si no, "(vehiculos || []).forEach is not a function" porque vehiculos es un string). */
-    const vehiculosDeOtroModulo = () => deOtroModulo('vehiculos', 'apiListarVehiculosResumen')
+    const vehiculosDeOtroModulo = () => listaDeOtroModulo('apiListarVehiculosResumen')
       .then((t) => (typeof t === 'string' ? JSON.parse(t) : t));
+
+    /**
+     * Abrir la ficha de un activo en su módulo, solo si la persona tiene ese módulo: si no, el renglón es solo
+     * texto (sin flecha ni clic). Devuelve el <tr> que abre el renglón y el contenido de su primera celda.
+     */
+    function ligaAFicha(modulo, atributo, valor, contenido) {
+      if (!valor || !puede(modulo)) return { tr: '<tr>', celda: contenido };
+      const attr = atributo + '="' + esc(valor) + '"';
+      return { tr: '<tr class="ln-fila-clic" ' + attr + '>',
+        celda: '<button type="button" class="ln-btn-icono" ' + attr + '>' + contenido + ' ' + icono('chevron-right') + '</button>' };
+    }
 
     // ======================================================================
     // De quién es cada activo y si sigue vigente — UNA sola regla para el recuadro, el panel y el
@@ -158,7 +173,7 @@
       let visibles = paso;
       let temporizador = null;
       let sinDueno = {};
-      // Los catálogos ya cacheados (para el panel y "Exportar a Excel": no se vuelven a pedir). null = sin permiso.
+      // Los catálogos ya cacheados (para el panel y "Exportar a Excel": no se vuelven a pedir). null = todavía no llegan.
       let catalogosActivos = { indice: null, vehiculos: null, hologramas: null, uber: null, cajasChicas: null };
 
       /**
@@ -184,11 +199,16 @@
       }
 
       function tarjetaLineas(nombre, grupo) {
-        const filaEq = (r) => '<tr class="ln-fila-clic" data-ir="' + esc(r.id) + '"><td><button type="button" class="ln-btn-icono" data-ir="' + esc(r.id) + '">' + icono('smartphone') + ' NUCO ' + guion(r.nuco) + ' ' + icono('chevron-right') + '</button></td><td>' +
-          esc(TIPO_EQUIPO[r.tipo] || r.tipo || '') + '</td><td>' + guion(r.modelo) + '</td><td>' + chip(r.estatus) + '</td><td class="ln-mono">' +
-          (r.numero ? esc(r.numero) : '<span class="ln-tenue">Sin línea</span>') + '</td></tr>';
-        const filaLi = (r) => '<tr class="ln-fila-clic" data-ir="' + esc(r.id) + '"><td><button type="button" class="ln-btn-icono" data-ir="' + esc(r.id) + '">' + icono('phone') + ' ' + guion(r.numero) + ' ' + icono('chevron-right') + '</button>' +
-          '</td><td>Línea suelta</td><td>' + guion(r.compania) + '</td><td>' + chip(r.estatus) + '</td><td>—</td></tr>';
+        const filaEq = (r) => {
+          const l = ligaAFicha('lineas-telefonicas', 'data-ir', r.id, icono('smartphone') + ' NUCO ' + guion(r.nuco));
+          return l.tr + '<td>' + l.celda + '</td><td>' +
+            esc(TIPO_EQUIPO[r.tipo] || r.tipo || '') + '</td><td>' + guion(r.modelo) + '</td><td>' + chip(r.estatus) + '</td><td class="ln-mono">' +
+            (r.numero ? esc(r.numero) : '<span class="ln-tenue">Sin línea</span>') + '</td></tr>';
+        };
+        const filaLi = (r) => {
+          const l = ligaAFicha('lineas-telefonicas', 'data-ir', r.id, icono('phone') + ' ' + guion(r.numero));
+          return l.tr + '<td>' + l.celda + '</td><td>Línea suelta</td><td>' + guion(r.compania) + '</td><td>' + chip(r.estatus) + '</td><td>—</td></tr>';
+        };
         return tarjeta({ icono: 'smartphone', titulo: 'Líneas y equipos', grupo: grupo, estatusDe: (r) => r.estatus,
           cabeza: ['NUCO / Número', 'Tipo', 'Modelo / Compañía', 'Estatus', 'Línea'],
           fila: (r) => (r.clase === 'equipo' ? filaEq(r) : filaLi(r)),
@@ -199,10 +219,12 @@
        *  Clic va a la ficha de Vehículos por FOLIO (data-ir-vehiculo); se muestra el NUCO. */
       function tarjetaVehiculos(nombre, grupo) {
         const claseEstatus = (e) => (mayus(e) === 'BAJA VEHICULAR' ? 'rojo' : 'verde');
-        const fila = (v) => '<tr class="ln-fila-clic" data-ir-vehiculo="' + esc(v.FOLIO) + '"><td><button type="button" class="ln-btn-icono" data-ir-vehiculo="' + esc(v.FOLIO) + '">' +
-          icono('car') + ' NUCO ' + guion(v.NUCCO) + ' ' + icono('chevron-right') + '</button></td><td class="ln-mono">' + guion(v.FOLIO) + '</td><td>' +
-          esc([v.MARCA, v.LINEA_VEHICULO].filter(Boolean).join(' ')) + '</td><td>' + guion(v.MODELO) + '</td><td>' +
-          chip(v.ESTATUS || 'Sin estatus', claseEstatus(v.ESTATUS)) + '</td></tr>';
+        const fila = (v) => {
+          const l = ligaAFicha('vehiculos', 'data-ir-vehiculo', v.FOLIO, icono('car') + ' NUCO ' + guion(v.NUCCO));
+          return l.tr + '<td>' + l.celda + '</td><td class="ln-mono">' + guion(v.FOLIO) + '</td><td>' +
+            esc([v.MARCA, v.LINEA_VEHICULO].filter(Boolean).join(' ')) + '</td><td>' + guion(v.MODELO) + '</td><td>' +
+            chip(v.ESTATUS || 'Sin estatus', claseEstatus(v.ESTATUS)) + '</td></tr>';
+        };
         return tarjeta({ icono: 'car', titulo: 'Vehículos', grupo: grupo, estatusDe: (v) => v.ESTATUS, fila: fila,
           cabeza: ['Nucco', 'Folio', 'Marca / Línea', 'Año', 'Estatus'], vacio: 'Sin vehículos asignados a ' + esc(nombre) + '.' });
       }
@@ -211,12 +233,8 @@
       function tarjetaHologramas(nombre, grupo) {
         const claseEox = (e) => (mayus(e) === 'HABILITADO' ? 'verde' : 'rojo');
         const fila = (h) => {
-          const folio = h.FOLIO || '';
-          const etiqueta = icono('sticker') + ' ' + guion(h.PLACA) + (folio ? ' ' + icono('chevron-right') : '');
-          const celda = folio
-            ? '<button type="button" class="ln-btn-icono" data-ir-vehiculo="' + esc(folio) + '">' + etiqueta + '</button>'
-            : etiqueta;
-          return '<tr' + (folio ? ' class="ln-fila-clic" data-ir-vehiculo="' + esc(folio) + '"' : '') + '><td>' + celda + '</td><td>' + guion(h.CALCOMANIA) + '</td><td>' +
+          const l = ligaAFicha('vehiculos', 'data-ir-vehiculo', h.FOLIO, icono('sticker') + ' ' + guion(h.PLACA));
+          return l.tr + '<td>' + l.celda + '</td><td>' + guion(h.CALCOMANIA) + '</td><td>' +
             esc([h.MARCA, h.LINEA].filter(Boolean).join(' ')) + '</td><td>' + chip(h.ESTATUS_EOX || 'Sin estatus', claseEox(h.ESTATUS_EOX)) + '</td></tr>';
         };
         return tarjeta({ icono: 'fuel', titulo: 'Hologramas / combustible', grupo: grupo, estatusDe: (h) => h.ESTATUS_EOX, fila: fila,
@@ -236,9 +254,11 @@
           const u = mayus(e);
           return u === 'VIGENTE' ? 'verde' : u === 'CERRADA' ? 'rojo' : u === 'EN PROCESO DE CIERRE' ? 'ambar' : 'neutro';
         };
-        const fila = (c) => '<tr class="ln-fila-clic" data-ir-cch="' + esc(c.ID_CCH) + '"><td><button type="button" class="ln-btn-icono" data-ir-cch="' + esc(c.ID_CCH) + '">' +
-          icono('wallet') + ' ' + esc(c.ID_CCH) + ' ' + icono('chevron-right') + '</button></td><td>' + guion(c.DEPARTAMENTO) + '</td><td>' + guion(c.SEDE) + '</td><td>' +
-          chip(c.ESTATUS || 'Sin estatus', claseCch(c.ESTATUS)) + '</td></tr>';
+        const fila = (c) => {
+          const l = ligaAFicha('caja-chica', 'data-ir-cch', c.ID_CCH, icono('wallet') + ' ' + esc(c.ID_CCH));
+          return l.tr + '<td>' + l.celda + '</td><td>' + guion(c.DEPARTAMENTO) + '</td><td>' + guion(c.SEDE) + '</td><td>' +
+            chip(c.ESTATUS || 'Sin estatus', claseCch(c.ESTATUS)) + '</td></tr>';
+        };
         return tarjeta({ icono: 'wallet', titulo: 'Cajas chicas', grupo: grupo, estatusDe: (c) => c.ESTATUS, fila: fila,
           cabeza: ['ID CCH', 'Departamento', 'Sede', 'Estatus'], vacio: 'Sin cajas chicas vigentes a nombre de ' + esc(nombre) + '.' });
       }
@@ -473,9 +493,9 @@
         cargarColaboradores(),
         cargarIndice(),
         vehiculosDeOtroModulo(),
-        deOtroModulo('hologramas', 'apiListarHologramas'),
-        deOtroModulo('uber', 'apiListarUberResumen'),
-        deOtroModulo('caja-chica', 'apiListarCajasChicasResumen'),
+        listaDeOtroModulo('apiListarHologramas'),
+        listaDeOtroModulo('apiListarUberResumen'),
+        listaDeOtroModulo('apiListarCajasChicasResumen'),
       ]).then(([r, indice, vehiculos, hologramas, uber, cajasChicas]) => {
         if (!vigente()) return;
         catalogosActivos = { indice: indice, vehiculos: vehiculos, hologramas: hologramas, uber: uber, cajasChicas: cajasChicas };

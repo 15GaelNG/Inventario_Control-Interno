@@ -368,10 +368,11 @@ const Permisos = (function () {
    * Datos de REFERENCIA de un módulo (no su pantalla): los puede leer quien tenga cualquier
    * módulo de su familia (Modulos.familia). P. ej. quien solo tiene Sensores necesita el
    * catálogo de vehículos para elegir la unidad. La pantalla del módulo sigue pidiendo su
-   * propio permiso; esto es solo para las lecturas marcadas como referencia.
+   * propio permiso; esto es solo para las lecturas marcadas como referencia. `ademas`: otros módulos que
+   * también la leen (los leenTambien de HojaServicio: la lista de cajas para Gestión de Activos).
    */
-  function puedeLeerFamilia(token, modulo) {
-    return puedeLeerAlguno(token, Modulos.familia(idModulo_(modulo)));
+  function puedeLeerFamilia(token, modulo, ademas) {
+    return puedeLeerAlguno(token, Modulos.familia(idModulo_(modulo)).concat(ademas || []));
   }
 
   /** Para datos que comparten varios módulos (el índice de Líneas): basta con ver uno */

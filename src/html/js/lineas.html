@@ -26,12 +26,6 @@
     const porcentaje = Formato.porcentaje;
     const miles = (n) => Formato.miles(n);
 
-    /** Activos de otro módulo para Gestión de Activos: si la persona no tiene permiso en ese
-     *  módulo ni se pregunta (el servidor lo rechazaría y quedaría un error en los registros) —
-     *  regresa null, y la tarjeta y el conteo de ese módulo se omiten. */
-    const deOtroModulo = (modulo, api) => (permisoDe(modulo)
-      ? callServerCacheado(api, state.token).catch(() => [])
-      : Promise.resolve(null));
     /** Ícono de Lucide (lucide.dev/icons) como SVG en línea: icono('smartphone'). */
     const icono = (nombre, clase) => Iconos.svg(nombre, 'ln-icon' + (clase ? ' ' + clase : ''));
     /** Rellena los <span data-ln-icon="nombre"> de las plantillas. */
@@ -2660,7 +2654,7 @@
         cargarIndice: cargarIndice, cargarPatronesAppSheet: cargarPatronesAppSheet, colorAppSheet: colorAppSheet,
         columnasDeHoja: columnasDeHoja, conSelectorBloqueo: conSelectorBloqueo, contarDesde: contarDesde,
         bajarBase64: bajarBase64, contarPor: contarPor, copiarTexto: copiarTexto, crearFirma: crearFirma, cumpleCondicion: cumpleCondicion,
-        deOtroModulo: deOtroModulo, diaClave: diaClave, dinero: dinero, elegirPastilla: elegirPastilla,
+        diaClave: diaClave, dinero: dinero, elegirPastilla: elegirPastilla,
         enlaceDrive: enlaceDrive, errorPinBloqueo: errorPinBloqueo, erroresFormularioEn: erroresFormularioEn,
         esPuntosPatron: esPuntosPatron, exportarBase: exportarBase, fecha: fecha, fechaHora: fechaHora,
         filasComoObjetos: filasComoObjetos, firmaGuardadaEn: firmaGuardadaEn, flechasPatron: flechasPatron,

@@ -44,7 +44,7 @@ function entorno() {
       // 'cliente': un rol CLIENT cuyo alcance son BETA y GAMA (Permisos.alcanceDe; aquí, en la columna NOMBRE)
       puedeLeer: (t, m) => { log.permisos.push('leer:' + m); if (t === 'sin-permiso') throw new Error('Sin permiso'); return { nombre: 'ANA', alcance: t === 'cliente' ? ['BETA', 'GAMA'] : null }; },
       EDICION: 'EDICION',
-      puedeLeerFamilia: (t, m) => { log.permisos.push('familia:' + m); return { nombre: 'ANA', alcance: t === 'cliente' ? ['BETA', 'GAMA'] : null }; },
+      puedeLeerFamilia: (t, m, ademas) => { log.permisos.push('familia:' + m + (ademas ? '+' + ademas.join('+') : '')); return { nombre: 'ANA', alcance: t === 'cliente' ? ['BETA', 'GAMA'] : null }; },
       // 'panorama': solo tiene el módulo 'panorama' (para leenTambien)
       puedeLeerAlguno: (t, ms) => { log.permisos.push('alguno:' + ms.join('+')); if (t === 'sin-permiso') throw new Error('Sin permiso'); return { nombre: 'ANA', alcance: null }; },
       dentroDeAlcance: (alcance, v) => !alcance || alcance.indexOf(String(v || '').toUpperCase()) !== -1,
@@ -288,6 +288,10 @@ console.log('leenTambien: otra pantalla que se arma con esta lista (el Panorama 
   log.permisos.length = 0;
   H.completo(def, 'tok');
   ok(log.permisos[0] === 'leer:cosas', 'exportar (completo) sigue pidiendo el del módulo');
+  // De referencia y además de otra pantalla (la lista de cajas: Arqueos y Gestión de Activos, 4-dic)
+  log.permisos.length = 0;
+  H.listar(Object.assign({}, def, { referencia: true }), 'tok');
+  ok(log.permisos[0] === 'familia:cosas+panorama', 'de referencia: su familia y además los de leenTambien');
 }
 
 console.log('deOtroModulo: columnas que solo cambia quien edita otro módulo');
