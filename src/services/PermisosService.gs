@@ -365,6 +365,15 @@ const Permisos = (function () {
   const puedeEditar = (token, modulo) => exigir(token, modulo, EDICION);
 
   /**
+   * Leer TODAS las áreas en un módulo que el catálogo marca alcance: 'todas' (Gestión de Activos, 4-dic): su permiso
+   * de lectura y la sesión sin alcance, también para un CLIENT. Solo para las lecturas propias de esa pantalla.
+   */
+  function verTodoEn(token, modulo) {
+    if ((Modulos.nodo(modulo) || {}).alcance !== 'todas') throw new Error('Ese módulo no se ve completo: ' + modulo);
+    return Object.assign({}, puedeLeer(token, modulo), { alcance: null });
+  }
+
+  /**
    * Datos de REFERENCIA de un módulo (no su pantalla): los puede leer quien tenga cualquier
    * módulo de su familia (Modulos.familia). P. ej. quien solo tiene Sensores necesita el
    * catálogo de vehículos para elegir la unidad. La pantalla del módulo sigue pidiendo su
@@ -866,7 +875,7 @@ const Permisos = (function () {
 
   return {
     LECTURA, EDICION, NINGUNO, MODULO_USUARIOS, PREFIJO_PERFIL, ASIGNADO, MODULO_ALCANCE, ALCANCE_AREA,
-    deCorreo, olvidar, exigir, puedeLeer, puedeEditar, puedeLeerAlguno, puedeLeerFamilia, mios, revisarCatalogo, crearHoja,
+    deCorreo, olvidar, exigir, puedeLeer, puedeEditar, puedeLeerAlguno, puedeLeerFamilia, verTodoEn, mios, revisarCatalogo, crearHoja,
     firmaDeLectura, esFaltaDePermiso, sinAnotar, alcanceDe, dentroDeAlcance, ROL_CLIENTE,
     panel, guardar, migrarCatalogo, crearPerfilesDesdeAreas, alcanceDesdeClientes,
     resolver_, alcance_, separacion_, migracion_, perfilesDesdeAreas_, perfilesDelPanel_, alcanceDesdeClientes_, aplicarCambios_, diferencias_,   // expuestas para las pruebas

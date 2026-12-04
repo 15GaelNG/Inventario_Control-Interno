@@ -504,6 +504,14 @@ const VehiculosService = (function () {
     listar: (token) => HojaServicio.listar(VEHICULOS, token),
     listarBasico: (token) => HojaServicio.listar(BASICO, token),
     listarResumen: (token) => HojaServicio.listar(RESUMEN, token),
+    /**
+     * Gestión de Activos (Modulos.gs: alcance 'todas', 4-dic): el mismo resumen de TODAS las áreas, también para un CLIENT
+     * (Capital Humano). Misma caché (la llave no lleva el alcance); el filtro se quita solo en esta lectura.
+     */
+    resumenGestionActivos: (token) => {
+      Permisos.verTodoEn(token, 'gestion-activos');
+      return HojaServicio.listar(Object.assign({}, RESUMEN, { alcance: null }), token);
+    },
     /** Para el activador (Calentador.gs): las listas que se piden en cada pantalla, ya armadas */
     calentar: () => [BASICO, RESUMEN, SEGURO].forEach(HojaServicio.calentar),
     /** Todas las columnas de TODOS los vehículos (para "Vista": mostrar/exportar cualquier columna) */

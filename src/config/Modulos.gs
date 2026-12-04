@@ -37,6 +37,8 @@
  *               traen datos); los demás se le resuelven Sin acceso (Permisos.resolver_). Así un módulo
  *               nuevo nace cerrado para quien está limitado, no abierto. Una sección lo declara aparte
  *               (no lo hereda); su exportar, el de su módulo.
+ *               alcance: 'todas' (4-dic): lo puede tener quien está limitado y ahí ve TODAS las áreas, sin filtro
+ *               (Gestión de Activos para Capital Humano). Solo con lecturas propias que piden Permisos.verTodoEn.
  * `source-contracts` revisa que esto, el servidor y la pantalla digan lo mismo.
  */
 
@@ -126,7 +128,10 @@ const Modulos = (function () {
       // Activos por colaborador de todas las áreas (fuera del grupo Líneas)
       id: 'gestion-activos', etiqueta: 'Gestión de Activos', icono: 'briefcase',
       modulos: [
-        { id: 'gestion-activos', etiqueta: 'Gestión de Activos' },
+        // alcance: 'todas' (4-dic): quien está limitado (un CLIENT: Capital Humano) también la tiene, y en ella ve TODAS
+        // las áreas (lo decidió el usuario: Capital Humano revisa los activos de toda la empresa). Sus lecturas sin filtro
+        // son las de api/GestionActivos.gs, con Permisos.verTodoEn; las demás pantallas siguen filtrando.
+        { id: 'gestion-activos', etiqueta: 'Gestión de Activos', alcance: 'todas' },
       ],
     },
     {

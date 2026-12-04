@@ -5,7 +5,7 @@
    */
   (function () {
     'use strict';
-    const { $, TIPO_EQUIPO, abrirPanelLateral, cargarColaboradores, cargarIndice, chip, esc,
+    const { $, TIPO_EQUIPO, abrirPanelLateral, armarIndice, chip, esc,
       filasComoObjetos, guion, ico, icono, mensajeError, miles, montaje, normal, pintarIconos } = Lineas.comun;
     const { irARegistro } = Lineas;
 
@@ -13,11 +13,16 @@
      *  permiso de Gestión de Activos (leenTambien), así que se piden siempre, tenga o no la persona esos módulos
      *  (Capital Humano solo tiene esta pantalla, 4-dic). Si una falla, su tarjeta sale vacía. */
     const listaDeOtroModulo = (api) => callServerCacheado(api, state.token).catch(() => []);
-    /** apiListarVehiculosResumen manda JSON.stringify (arreglo grande con Date, google.script.run
+    /** El índice de Líneas, el directorio de CH y el resumen de Vehículos salen de api/GestionActivos.gs: los de TODAS las
+     *  áreas, también para un CLIENT (Capital Humano, 4-dic; Modulos.gs: alcance 'todas'). Los de Líneas y Vehículos le
+     *  llegarían filtrados a su departamento. Aparte de la memoria de Líneas Telefónicas, que sí se filtra. */
+    const indiceDeActivos = () => callServerListaCacheada('apiGestionActivosIndice', state.token).then(armarIndice);
+    const colaboradoresDeActivos = () => callServerCacheado('apiGestionActivosColaboradores', state.token);
+    /** apiGestionActivosVehiculos manda JSON.stringify (arreglo grande con Date, google.script.run
      *  lo pierde a veces si no -- mismo patrón que app-panorama-vehiculos.html), a diferencia de
      *  Hologramas/Uber/Cajas chicas, que sí regresan el arreglo directo: hay que parsearlo antes de
      *  usarlo (si no, "(vehiculos || []).forEach is not a function" porque vehiculos es un string). */
-    const vehiculosDeOtroModulo = () => listaDeOtroModulo('apiListarVehiculosResumen')
+    const vehiculosDeOtroModulo = () => listaDeOtroModulo('apiGestionActivosVehiculos')
       .then((t) => (typeof t === 'string' ? JSON.parse(t) : t));
 
     /**
@@ -490,8 +495,8 @@
       // Todo lo que puede traer un colaborador (no solo Líneas): si no, alguien con solo un vehículo,
       // holograma, Uber o caja chica aparecía como "Sin activos".
       Promise.all([
-        cargarColaboradores(),
-        cargarIndice(),
+        colaboradoresDeActivos(),
+        indiceDeActivos(),
         vehiculosDeOtroModulo(),
         listaDeOtroModulo('apiListarHologramas'),
         listaDeOtroModulo('apiListarUberResumen'),

@@ -332,6 +332,9 @@
   // Apagar 'helpdesk' apaga su familia (el grupo y sus vistas 'helpdesk-…')
   const estaApagada = (entrada) => [entrada.vista, entrada.id].some((v) => v && VISTAS_APAGADAS.some((a) => v === a || v.indexOf(a + '-') === 0));
   const puedeEditarModulo = (modulo) => puede(modulo, 'EDICION');
+  /** Lo `libre` (Help Desk) es para todos menos un rol CLIENT: la gente de fuera de CI y Flotillas (usuario, 4-dic).
+   *  El servidor también se lo niega (exigirHelpdesk_, api/Helpdesk.gs). */
+  const esLibreParaMi = (entrada) => !!entrada.libre && !(state.sesion && state.sesion.rol === 'CLIENT');
   /**
    * ¿Se puede exportar en la vista abierta? La sección exportar de su módulo (vehiculos.exportar, Modulos.gs).
    * DataTable lo pregunta al crear cada tabla. Lo que alguien ve lo puede copiar: es un control de la pantalla
@@ -686,6 +689,7 @@
       const destino = vistaDe(vista);
       if (!destino || estaApagada(destino)) { mostrarProximamente(etiqueta || vista); return; }
       if (destino.requiere && !permisoDe(destino.requiere)) { mostrarSinAcceso(etiqueta || destino.etiqueta); return; }
+      if (destino.libre && !esLibreParaMi(destino)) { mostrarSinAcceso(etiqueta || destino.etiqueta); return; }
       montarVista(destino.plantilla, destino.init);
     });
   }
@@ -738,7 +742,7 @@
    *              archivos que cargan después de este (app-verificaciones, modulos/*, lineas)
    *   requiere   el módulo (Modulos.gs) cuyo permiso hace falta para ver el item. Desde el 14-oct cada
    *              entrada tiene el suyo (panoramas, Sistemas, Encuestas); solo Cambios de Monto cuelga
-   *              de Caja chica. `libre: true` = no pide permiso (hoy solo Help Desk, apagado en prod).
+   *              de Caja chica. `libre: true` = no pide permiso (hoy solo Help Desk), salvo a un rol CLIENT (esLibreParaMi).
    *              Sin ninguno de los dos, el item no se pinta.
    *   sinAsistente  en esa vista no sale el asistente flotante; en un grupo, vale para todos sus items
    * source-contracts revisa que cada plantilla, función y módulo exista.
@@ -902,9 +906,9 @@
     // permiso no se pinta. Por eso esto se vuelve a llamar al llegar los permisos.
     const visibles = NAV_GRUPOS
       .filter((g) => !estaApagada(g))
-      .map((g) => (g.items ? Object.assign({}, g, { items: g.items.filter((it) => !estaApagada(it) && (it.libre || permisoDe(it.requiere))) }) : g))
+      .map((g) => (g.items ? Object.assign({}, g, { items: g.items.filter((it) => !estaApagada(it) && (esLibreParaMi(it) || permisoDe(it.requiere))) }) : g))
       // Un grupo `libre` (Help Desk) se ve aunque solo le queden items libres
-      .filter((g) => (g.items ? g.items.length && (g.libre || g.items.some((it) => !it.libre)) : g.libre || permisoDe(g.requiere)));
+      .filter((g) => (g.items ? g.items.length && (esLibreParaMi(g) || g.items.some((it) => !it.libre)) : esLibreParaMi(g) || permisoDe(g.requiere)));
     contenedor.innerHTML = visibles.map((grupo) => (grupo.vista ? `
       <div class="nav-item" data-view="${grupo.vista}" data-etiqueta="${grupo.etiqueta}">
         <span class="nav-icon"><i data-lucide="${grupo.icono}" class="ico"></i></span><span class="nav-label">${grupo.etiqueta}</span>

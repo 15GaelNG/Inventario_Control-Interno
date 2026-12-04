@@ -120,7 +120,25 @@ const TelefoniaService = (function () {
   /** Índices de equipos y líneas para los listados, con las columnas de la vista del AppSheet (caché 30 min). */
   function indice(token) {
     const sesion = leer_(token);
-    const ix = filtrarIndice_(LineasDG.conArea(LineasRepo.indice()), sesion.alcance); // DG: el área en departamento (8.16)
+    return indiceVisto_(sesion, filtrarIndice_(LineasDG.conArea(LineasRepo.indice()), sesion.alcance)); // DG: el área en departamento (8.16)
+  }
+
+  /**
+   * Gestión de Activos (Modulos.gs: alcance 'todas', 4-dic): el índice de TODAS las áreas, también para un CLIENT
+   * (Capital Humano revisa los activos de toda la empresa). Con el permiso de esa pantalla, no el de Líneas.
+   */
+  function indiceGestionActivos(token) {
+    return indiceVisto_(Permisos.verTodoEn(token, 'gestion-activos'), LineasDG.conArea(LineasRepo.indice()));
+  }
+
+  /** Gestión de Activos: el directorio de Capital Humano (con las bajas recientes), también para un CLIENT */
+  function colaboradoresGestionActivos(token) {
+    Permisos.verTodoEn(token, 'gestion-activos');
+    return LineasRepo.indiceColaboradores();
+  }
+
+  /** El índice como lo ve esta sesión: sin los PIN si no es ADMIN, y DG como la ve quien no es ADMIN (ix ya filtrado) */
+  function indiceVisto_(sesion, ix) {
     let vista = ix.vista || { columnas: [], secretas: [], filas: [] };
     // PIN WHATSAPP / PIN EQUIPO: solo ADMIN (la caché es la misma para todos: se copia antes de ocultar)
     if (!puedeVerSecretos_(sesion)) {
@@ -1112,7 +1130,7 @@ const TelefoniaService = (function () {
   }
 
   return {
-    indice, equipo, linea, evidencias, historial, asignaciones, inspeccion, responsiva, catalogos, colaboradores, bitacora, formularioRegistro, recargarDatos,
+    indice, indiceGestionActivos, colaboradoresGestionActivos, equipo, linea, evidencias, historial, asignaciones, inspeccion, responsiva, catalogos, colaboradores, bitacora, formularioRegistro, recargarDatos,
     contextoInspeccion, contextoResponsiva, diagramaInspeccion, fotosInspeccionZip, prepararEvidencia, cancelarEvidencia, subirArchivo, guardarInspeccion, guardarResponsiva, identificacionesRegistradas, registrarMediciones, medirServidor, pasosServidor, generarPdf, subirPdfFirmado, quitarFotoInspeccion, crearRegistro, editarRegistro,
     vincular, fotosInspeccion, exportarBase, archivo, patronAppSheet, ultimoDocumentoNuco,
     notificaciones, marcarNotificaciones, formularioMasivo, accionMasiva, panorama,
