@@ -795,7 +795,7 @@ test('el índice de Líneas es una lista como las demás: copia sin PIN, huella 
   // La huella: el servidor la da aunque responda de su caché, y apiListaConHuella acepta el índice
   const repo = read('src/services/lineas/LineasRepo.gs');
   assert.match(repo, /function indice\(forzar\) \{\s+const inicio = Date\.now\(\);\s+huellaIndice_\(\);/);
-  assert.match(read('src/ClientApi.gs'), /LISTAS_CON_HUELLA_ = [^\n]*\|LineasIndice\)/);
+  assert.match(read('src/ClientApi.gs'), /LISTAS_CON_HUELLA_ = [^\n]*\|LineasIndice[|)]/);
   // Lo que llega distinto se vuelve a armar antes de repintar
   assert.match(lineas, /ev\.detail\.fn === 'apiLineasIndice' && memoria\.indice\) pedirIndice_\(\)/);
 });
@@ -2897,8 +2897,10 @@ test('una vista que se puede apagar por proyecto (MODULOS_APAGADOS) se apaga tam
   const api = API;
   const llamadas = [...api.matchAll(/function (apiHelpdesk\w+)\([^)]*\) \{([^}]*)\}/g)];
   assert.ok(llamadas.length >= 9, 'encontró las llamadas de Help Desk (' + llamadas.length + ')');
+  // Directo o con exigirHelpdesk_ (api/Helpdesk.gs, 4-dic: además se le niega a un CLIENT), que lo revisa primero
+  assert.match(api, /function exigirHelpdesk_\(token\) \{\s+Config\.exigirEncendido\('helpdesk'\);/);
   const sinRevisar = llamadas
-    .filter((m) => !m[2].includes("Config.exigirEncendido('helpdesk')")).map((m) => m[1]);
+    .filter((m) => !m[2].includes("Config.exigirEncendido('helpdesk')") && !m[2].includes('exigirHelpdesk_(token)')).map((m) => m[1]);
   assert.deepEqual(sinRevisar, [], 'llamadas de Help Desk sin Config.exigirEncendido');
   assert.match(read('src/html/Index.html'), /<body data-apagados="<\?= apagados \?>"[ >]/, 'Index.html pasa la lista al menú');
   assert.ok(read('src/Router.gs').includes('template.apagados = JSON.stringify(Config.apagados())'), 'Router llena la lista');

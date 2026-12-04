@@ -138,6 +138,40 @@ test('Vehículos: todas sus listas llevan el alcance, y la búsqueda a mano tamb
   assert.match(adq, /function archivos\(token, liga\) \{[\s\S]*?if \(sesion\.alcance\) \{[\s\S]*?serieEnAlcance/);
 });
 
+test('Gestión de Activos ve todas las áreas, también un CLIENT, y solo por sus lecturas propias (4-dic)', () => {
+  // El catálogo lo declara (alcance: 'todas') y es el único que lo hace
+  const modulos = leer('src/config/Modulos.gs');
+  assert.match(modulos, /\{ id: 'gestion-activos', etiqueta: 'Gestión de Activos', alcance: 'todas' \}/);
+  assert.equal((modulos.match(/^\s+\{ id: [^\n]*alcance: 'todas'/gm) || []).length, 1, 'solo Gestión de Activos ve todas las áreas');
+  // verTodoEn solo deja pasar un módulo marcado 'todas', y quita el alcance de la sesión
+  const permisos = leer('src/services/PermisosService.gs');
+  assert.match(permisos, /function verTodoEn\(token, modulo\) \{\s+if \(\(Modulos\.nodo\(modulo\) \|\| \{\}\)\.alcance !== 'todas'\) throw[^\n]*\n\s+return Object\.assign\(\{\}, puedeLeer\(token, modulo\), \{ alcance: null \}\);/);
+  // Cada lectura sin filtro pide verTodoEn de gestion-activos, y nadie más lo llama
+  const todo = [telefonia, leer('src/services/VehiculosService.gs')].join('\n');
+  assert.match(telefonia, /function indiceGestionActivos\(token\) \{\s+return indiceVisto_\(Permisos\.verTodoEn\(token, 'gestion-activos'\)/);
+  assert.match(telefonia, /function colaboradoresGestionActivos\(token\) \{\s+Permisos\.verTodoEn\(token, 'gestion-activos'\);/);
+  assert.match(todo, /resumenGestionActivos: \(token\) => \{\s+Permisos\.verTodoEn\(token, 'gestion-activos'\);/);
+  const usos = (todo + API).match(/verTodoEn\(token, '[^']+'\)/g) || [];
+  assert.ok(usos.length === 3 && usos.every((u) => u === "verTodoEn(token, 'gestion-activos')"), 'verTodoEn: ' + usos.join(', '));
+  // El índice de Líneas de siempre sigue filtrado
+  assert.match(telefonia, /function indice\(token\) \{\s+const sesion = leer_\(token\);\s+return indiceVisto_\(sesion, filtrarIndice_\(/);
+  // La pantalla pide las suyas, no las de Líneas y Vehículos (que le llegarían filtradas)
+  const activos = leer('src/html/js/lineas-activos.html');
+  ['apiGestionActivosIndice', 'apiGestionActivosColaboradores', 'apiGestionActivosVehiculos'].forEach((f) => assert.ok(activos.includes("'" + f + "'"), f));
+  assert.doesNotMatch(activos, /cargarIndice\(|cargarColaboradores\(|'apiListarVehiculosResumen'/);
+});
+
+test('Help Desk: nunca para un CLIENT, ni en el menú ni en el servidor (4-dic)', () => {
+  const hd = leer('src/api/Helpdesk.gs');
+  assert.match(hd, /function exigirHelpdesk_\(token\) \{\s+Config\.exigirEncendido\('helpdesk'\);\s+if \(Auth\.validarSesion\(token\)\.rol === Config\.ROLES\.CLIENTE\) throw/);
+  const apis = hd.split(/\nfunction /).slice(1).filter((t) => /^api/.test(t));
+  assert.ok(apis.length >= 13, apis.length + ' llamadas');
+  apis.forEach((t) => assert.match(t, /^\w+\(token[^)]*\) \{\s+exigirHelpdesk_\(token\);/, t.slice(0, 40)));
+  assert.match(APP, /const esLibreParaMi = \(entrada\) => !!entrada\.libre && !\(state\.sesion && state\.sesion\.rol === 'CLIENT'\);/);
+  assert.doesNotMatch(APP, /\bit\.libre \|\| permisoDe|g\.libre \|\| permisoDe/, 'el menú pregunta esLibreParaMi');
+  assert.match(APP, /if \(destino\.libre && !esLibreParaMi\(destino\)\) \{ mostrarSinAcceso/);
+});
+
 test('la firma del Inicio y la campanita separa a un CLIENT de quien ve los mismos módulos', () => {
   assert.match(leer('src/services/PermisosService.gs'), /function firmaDeLectura\(correo\) \{[\s\S]*?alcanceDe\(correo\)/);
 });

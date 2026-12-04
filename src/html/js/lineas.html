@@ -2216,6 +2216,7 @@
      * (guardarListaLimpia): a un ADMIN el servidor se los manda, pero en una computadora compartida no deben quedar.
      */
     guardarListaLimpia('apiLineasIndice', sinSecretos_);
+    guardarListaLimpia('apiGestionActivosIndice', sinSecretos_);   // el de Gestión de Activos (todas las áreas), igual
     function cargarIndice(forzar) {
       if (!forzar && memoria.indicePendiente) return memoria.indicePendiente;
       if (!forzar && memoria.indice && Date.now() - memoria.cargadoEn < VIGENCIA_INDICE_MS) return Promise.resolve(memoria.indice);
@@ -2294,26 +2295,32 @@
     }
 
     function procesarIndice_(r) {
-      {
-        const porNuco = porNucoIndice_;
-        memoria.vistaColumnas = (r.vista && r.vista.columnas) || null;
-        // Columnas de la vista de tabla del AppSheet (por ID del registro) dentro de cada fila del índice
-        const vista = {};
-        ((r.vista && r.vista.filas) || []).forEach((f) => {
-          const o = {};
-          r.vista.columnas.forEach((c, i) => { o[c] = f[i + 1]; });
-          vista[f[0]] = o;
-        });
-        const conVista = (x) => Object.assign(x, vista[x.id] || {});
-        memoria.indice = {
-          columnas: { equipos: r.equipos.columnas, lineas: r.lineas.columnas },
-          equipos: filasComoObjetos(r.equipos).map(conVista).sort(porNuco),
-          lineas: filasComoObjetos(r.lineas).map(conVista).sort(porNuco),
-          generadoEn: r.equipos.generadoEn,
-        };
-        memoria.cargadoEn = Date.now();
-        return memoria.indice;
-      }
+      memoria.vistaColumnas = (r.vista && r.vista.columnas) || null;
+      memoria.indice = armarIndice(r);
+      memoria.cargadoEn = Date.now();
+      return memoria.indice;
+    }
+
+    /**
+     * El índice del servidor como lo usan las pantallas: { columnas, equipos, lineas, generadoEn }, cada fila un objeto
+     * con las columnas de la vista de tabla del AppSheet. Sin tocar memoria: Gestión de Activos arma así el suyo (el de
+     * todas las áreas, apiGestionActivosIndice), aparte del de Líneas Telefónicas.
+     */
+    function armarIndice(r) {
+      // Columnas de la vista de tabla del AppSheet (por ID del registro) dentro de cada fila del índice
+      const vista = {};
+      ((r.vista && r.vista.filas) || []).forEach((f) => {
+        const o = {};
+        r.vista.columnas.forEach((c, i) => { o[c] = f[i + 1]; });
+        vista[f[0]] = o;
+      });
+      const conVista = (x) => Object.assign(x, vista[x.id] || {});
+      return {
+        columnas: { equipos: r.equipos.columnas, lineas: r.lineas.columnas },
+        equipos: filasComoObjetos(r.equipos).map(conVista).sort(porNucoIndice_),
+        lineas: filasComoObjetos(r.lineas).map(conVista).sort(porNucoIndice_),
+        generadoEn: r.equipos.generadoEn,
+      };
     }
 
     /**
@@ -2648,7 +2655,7 @@
         abrirPanelLateral: abrirPanelLateral, abrirUltimoDesdeMenu: abrirUltimoDesdeMenu,
         activarAdicionales: activarAdicionales, activarBloqueo: activarBloqueo, activarCombosEn: activarCombosEn,
         activarIdentificaciones: activarIdentificaciones, activarPasos: activarPasos, alternarMulti: alternarMulti,
-        aplicarBloqueo: aplicarBloqueo, aplicarCambiosIndice: aplicarCambiosIndice, aplicarReglasEn: aplicarReglasEn,
+        aplicarBloqueo: aplicarBloqueo, aplicarCambiosIndice: aplicarCambiosIndice, aplicarReglasEn: aplicarReglasEn, armarIndice: armarIndice,
         bloqueadoDG: bloqueadoDG, bloqueoElegido: bloqueoElegido, calificacionAppSheet: calificacionAppSheet, cancelarFirmaPendiente: cancelarFirmaPendiente,
         cargarAccesorios: cargarAccesorios, cargarCatalogos: cargarCatalogos, cargarColaboradores: cargarColaboradores,
         cargarIndice: cargarIndice, cargarPatronesAppSheet: cargarPatronesAppSheet, colorAppSheet: colorAppSheet,
