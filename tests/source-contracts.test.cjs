@@ -1053,7 +1053,17 @@ test('experiencia de uso: menú en celular, ficha en pestañas y formularios por
   assert.doesNotMatch(index, /topbar-theme-toggle/);
   assert.doesNotMatch(movil, /shell-tema-panel/);
   assert.doesNotMatch(read('src/html/temporada.html'), /dm-interruptor/);
-  assert.match(read('src/html/temporada.html'), /return \{ aplicar, mensajesCarga, abrirOfrenda, opciones \};/);
+  // La temporada: un núcleo (cuál abrió el ADMIN, el engrane) y cada una en su archivo, registrada en él
+  const nucleo = read('src/html/temporada.html');
+  assert.match(nucleo, /return \{ registrar, servidor: actual, aplicarCuerpo, aplicar, opciones, mensajesCarga, pedirLetra \};/);
+  ['muertos', 'navidad'].forEach((t) => {
+    const f = read('src/html/temporada-' + t + '.html');
+    assert.match(f, new RegExp("Temporada\\.registrar\\('" + t + "', \\{"), t + ' se registra en el núcleo');
+    assert.doesNotMatch(f, /new MutationObserver\(\(registros\) => \{ revisarExitos/, t + ': la página la observa el núcleo, no cada temporada');
+    assert.doesNotMatch(f, /apiTemporadaGuardar/, t + ': abrirla para todos es del núcleo');
+    assert.ok(index.indexOf("include('html/temporada')") < index.indexOf("include('html/temporada-" + t + "')"), 'el núcleo va antes de ' + t);
+    assert.match(read('src/services/TemporadaService.gs'), new RegExp("VALIDAS = \\[[^\\]]*'" + t + "'"), t + ' es una temporada válida en el servidor');
+  });
   // El usuario y salir, al pie del menú lateral (13-oct): lleva a Mi perfil; ya no en la barra de arriba
   const pie = index.slice(index.indexOf('<nav id="sidebar"'), index.indexOf('</nav>'));
   assert.match(pie, /class="nav-item sidebar-usuario-tarjeta" data-view="mi-perfil"/);

@@ -10,7 +10,7 @@
   <?!= include('html/styles'); ?>
 </head>
 <!-- data-apagados: lo que este proyecto tiene apagado (Config.apagados); el menú no lo pinta.
-     data-temporada: la decoración de temporada encendida (TemporadaService; html/temporada.html)
+     data-temporada: la decoración de temporada encendida (TemporadaService; html/temporada*.html)
      data-marca, data-marcas, data-marcas-modulos: la marca de quien abre, nombre y logo de cada una y la de cada módulo
      (Marcas.gs; componentes/marca.html) -->
 <body data-apagados="<?= apagados ?>" data-temporada="<?= temporada ?>" data-recuperar="<?= recuperar ?>"
@@ -152,9 +152,12 @@
        lo que si necesita de app.html (callServer, state, escaparHtml...) lo usa
        adentro de funciones que no se llaman hasta más tarde, vía iniciar(). -->
   <?!= include('html/notificaciones'); ?>
-  <!-- Temporada (Día de Muertos): se decora sola al aparecer el login, la carga, la barra y el
-       Inicio. Antes de app.html: el render() de arranque ya sale decorado. -->
+  <!-- Temporada: el núcleo (cuál abrió un ADMIN, el engrane) y cada temporada, que se registra en él
+       (Día de Muertos, Navidad e invierno). Se decoran solas al aparecer el login, la carga, la
+       barra y el Inicio. Antes de app.html: el render() de arranque ya sale decorado. -->
   <?!= include('html/temporada'); ?>
+  <?!= include('html/temporada-muertos'); ?>
+  <?!= include('html/temporada-navidad'); ?>
   <!-- CamposHoja: el motor de los formularios declarados por columnas (Vehículos, Caja Chica,
        Arqueos). Antes de app.html porque slugCampo, que usan todos los módulos, vive ahí. -->
   <?!= include('html/js/componentes/campos-hoja'); ?>
