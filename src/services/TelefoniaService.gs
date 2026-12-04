@@ -945,6 +945,10 @@ const TelefoniaService = (function () {
     const sesion = Auth.validarSesion(token);
     // Rol CLIENT: los avisos de Líneas son de todos los departamentos; la campana sale vacía, sin error
     if (Permisos.alcanceDe(sesion.correo)) return { noLeidas: 0, total: 0, hoy: null, items: [] };
+    // Son para quien trabaja Líneas: ni para quien no tiene ninguna de sus pantallas, ni para quien solo tiene Gestión
+    // de Activos (Capital Humano, 4-dic: solo ve esa pantalla). Antes le salían a cualquiera con sesión
+    const permisos = Permisos.deCorreo(sesion.correo);
+    if (!MODULOS_LINEAS.some((m) => m !== 'gestion-activos' && permisos[m])) return { noLeidas: 0, total: 0, hoy: null, items: [] };
     const esAprobador = LineasResguardos.puedeAprobar(usuarioResguardo_(sesion));
     return LineasUtil.paraCliente(LineasNotificaciones.bandeja(sesion.correo, Number(limite) || 0, { esAprobador: esAprobador }));
   }
