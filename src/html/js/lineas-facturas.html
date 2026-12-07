@@ -171,7 +171,7 @@
           const base = grupos[0];
           const columnas = celdasDe(base);
           const docs = compania === 'TELCEL' ? 'Estados de cuenta y adendums' : 'Facturas y adendums';
-          let html = '<section class="ln-fac-prov"><div class="ln-fac-prov-titulo">' + chipCompania(compania) + '<span>' + esc(docs) + '</span>' +
+          let html = '<section class="card card-compacta ln-fac-prov"><div class="ln-fac-prov-titulo">' + chipCompania(compania) + '<span>' + esc(docs) + '</span>' +
             '<span class="ln-fac-suave">· corte el día ' + esc(grupos.map((g) => g.diaCorte).filter((d, i, l) => l.indexOf(d) === i).join(' y ')) + '</span></div>' +
             '<div class="ln-fac-rejilla-scroll" data-scroll-x><table class="ln-fac-tabla"><thead><tr><th class="ln-fac-doc" scope="col">Documento</th>' +
             columnas.map((c) => '<th scope="col" class="ln-fac-mes' + (c.mes === mesActual ? ' actual' : '') + '">' + esc(periodoCorto(c)) +

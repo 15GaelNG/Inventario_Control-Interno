@@ -1476,10 +1476,10 @@
   .ln-fac-vacio > .ln-icon { width: 22px; height: 22px; color: var(--fac-cargado); }
 
   /* El calendario */
-  .ln-fac-calendario { padding: 0; overflow: hidden; }
-  .ln-fac-rejilla-caja { min-height: 120px; }
+  .ln-fac-calendario { display: grid; gap: 16px; }
+  .ln-fac-rejilla-caja { display: grid; gap: 16px; min-height: 120px; }
   /* Una tabla por proveedor, cada una con su título y su propio deslizar de lado */
-  .ln-fac-prov + .ln-fac-prov { border-top: 1px solid var(--color-border); }
+  .ln-fac-prov { padding: 0; margin: 0; overflow: hidden; }
   .ln-fac-prov-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 14px 8px; font-weight: 600; font-size: var(--texto-m); }
   .ln-fac-rejilla-scroll { overflow-x: auto; }
   .ln-fac-periodos th, .ln-fac-periodos td { padding-top: 4px; padding-bottom: 4px; font-size: var(--texto-xs); color: var(--color-text-muted); white-space: nowrap; }
@@ -1508,7 +1508,7 @@
   .ln-fac-e-na { --fac-c: var(--fac-proximo); background: transparent; cursor: default; min-width: 0; }
   .ln-fac-celda.cuadre { border: 1px dashed color-mix(in srgb, var(--fac-c) 60%, transparent); background: color-mix(in srgb, var(--fac-c) 6%, transparent); }
   .ln-fac-guion { opacity: .5; }
-  .ln-fac-leyenda { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 14px; border-top: 1px solid var(--color-border);
+  .ln-fac-leyenda { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0 4px;
     font-size: var(--texto-xs); color: var(--color-text-muted); }
   .ln-fac-leyenda-item { display: inline-flex; align-items: center; gap: 6px; }
   .ln-fac-celda.muestra { min-width: 0; padding: 3px 6px; cursor: default; }
