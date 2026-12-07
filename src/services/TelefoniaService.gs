@@ -947,6 +947,17 @@ const TelefoniaService = (function () {
     return veFacturacion_(sesion) || !r.factura ? r : Object.assign({}, r, { factura: null });
   }
 
+  /**
+   * «Facturas y adendums» (usuario, 7-dic): qué documentos del proveedor ya están cargados y cuáles faltan, por cuenta y
+   * periodo (LineasCargas). Son de todas las cuentas: nada para quien está limitado a su área. Los totales, solo con la
+   * sección de facturación (la caché es de todos).
+   */
+  function facturasEstado(token, forzar) {
+    const sesion = sinAlcance_(Permisos.puedeLeer(token, 'facturas-lineas'));
+    const r = LineasCargas.estado(!!forzar);
+    return veFacturacion_(sesion) ? r : LineasCargas.sinMontos(r);
+  }
+
   /** Acciones masivas de equipos (resguardo, reasignar, cancelar): formulario y aplicación. */
   function formularioMasivo(token, accion) {
     const sesion = operar_(token);
@@ -1133,7 +1144,7 @@ const TelefoniaService = (function () {
     indice, indiceGestionActivos, colaboradoresGestionActivos, equipo, linea, evidencias, historial, asignaciones, inspeccion, responsiva, catalogos, colaboradores, bitacora, formularioRegistro, recargarDatos,
     contextoInspeccion, contextoResponsiva, diagramaInspeccion, fotosInspeccionZip, prepararEvidencia, cancelarEvidencia, subirArchivo, guardarInspeccion, guardarResponsiva, identificacionesRegistradas, registrarMediciones, medirServidor, pasosServidor, generarPdf, subirPdfFirmado, quitarFotoInspeccion, crearRegistro, editarRegistro,
     vincular, fotosInspeccion, exportarBase, archivo, patronAppSheet, ultimoDocumentoNuco,
-    notificaciones, marcarNotificaciones, formularioMasivo, accionMasiva, panorama,
+    notificaciones, marcarNotificaciones, formularioMasivo, accionMasiva, panorama, facturasEstado,
     formularioResguardo, mandarResguardo, mandarCancelacion, bandejaResguardos, inspeccionResguardo, accionBandejaResguardo, vistaRetirarCancelacion, vistaQuitarPanel, quitarDelPanel,
     leerCarta, aplicarCarta, prepararCarta,
     MODULOS_LINEAS,

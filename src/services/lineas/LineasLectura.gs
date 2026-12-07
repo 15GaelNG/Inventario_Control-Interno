@@ -307,7 +307,7 @@ const LineasLectura = (function () {
     nuevas.map((n) => 'enc_' + n).concat(panorama, ['ln_panorama_eventos_v1', 'ln_notif_revision_v2', CLAVE_ALTAS])
       .forEach(LineasDatos.cacheBorrar);
     altas_ = null;
-    LineasDatos.tocar([HOJAS.LINEAS, HOJAS.EQUIPOS, HOJAS.ASIGNACIONES, HOJAS.ADENDUMS]);
+    LineasDatos.tocar([HOJAS.LINEAS, HOJAS.EQUIPOS, HOJAS.ASIGNACIONES, HOJAS.ADENDUMS, 'FACTURAS', 'CUENTAS']);
   }
 
   return {
