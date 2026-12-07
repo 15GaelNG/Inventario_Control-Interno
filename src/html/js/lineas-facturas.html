@@ -151,31 +151,55 @@
         return icono(ESTADOS[e].icono) + '<span>' + esc(ESTADOS[e].nombre) + '</span>';
       }
 
+      /** El periodo de una celda: «28 sep → 27 oct» (el año, aparte) */
+      const periodoCorto = (c) => fechaCorta(c.inicio) + ' → ' + fechaCorta(c.corte);
+      const celdasDe = (g) => (datos.filas.filter((f) => f.grupo === g.clave)[0] || { celdas: [] }).celdas;
+
+      /**
+       * Una tabla por proveedor (usuario, 7-dic): Telcel y AT&T no comparten corte. Cada columna dice su periodo; si un
+       * grupo corta otro día que el primero de su tabla (AT&T SIM básicos, el 11; el plan, el 15), lleva una fila con
+       * sus propios periodos para que ninguna fecha quede mal.
+       */
       function pintarCalendario() {
         const caja = $('#ln-fac-rejilla', raiz);
         caja.removeAttribute('data-carga');
         const mesActual = datos.hoy.slice(0, 7);
-        let html = '<table class="ln-fac-tabla"><thead><tr><th class="ln-fac-doc" scope="col">Documento</th>' +
-          datos.meses.map((m) => '<th scope="col" class="ln-fac-mes' + (m.mes === mesActual ? ' actual' : '') + '">' +
-            esc(m.etiqueta.split(' ')[0]) + '<small>' + esc(m.etiqueta.split(' ')[1]) + '</small></th>').join('') + '</tr></thead><tbody>';
-        datos.grupos.forEach((g) => {
-          html += '<tr class="ln-fac-grupo"><th colspan="' + (datos.meses.length + 1) + '" scope="rowgroup"><div class="ln-fac-grupo-fila">' +
-            chipCompania(g.compania) + '<strong>' + esc(g.razonCorta + (g.sinAdendum ? ' · SIM básicos' : '')) + '</strong>' +
-            '<span class="ln-fac-suave">' + esc(g.razon) + ' · corte el día ' + g.diaCorte + ' · ' + plural(g.cuentas.length, 'cuenta', 'cuentas') + '</span></div></th></tr>';
-          datos.filas.forEach((f, i) => {
-            if (f.grupo !== g.clave) return;
-            html += '<tr><th class="ln-fac-doc" scope="row">' + icono(f.clase === 'adendum' ? 'file-spreadsheet' : 'receipt') + esc(nombreDoc(g, f.clase)) + '</th>' +
-              f.celdas.map((c, j) => {
-                const e = estadoVisible(c);
-                const titulo = ESTADOS[e].nombre + ' · corte ' + fechaLarga(c.corte) + (c.dias !== undefined && e !== 'cargado' ? ' · hace ' + plural(c.dias, 'día', 'días') : '');
-                return '<td class="' + (c.mes === mesActual ? 'actual' : '') + '">' + (e === 'na' ? '<span class="ln-fac-celda ln-fac-e-na" title="Antes de que se cargara">' + textoCelda(c, f.clase) + '</span>'
-                  : '<button type="button" class="ln-fac-celda ln-fac-e-' + e + (c.cuadre ? ' cuadre' : '') + '" data-fac-celda="' + i + ':' + j + '" title="' + esc(titulo) + '">' + textoCelda(c, f.clase) + '</button>') + '</td>';
-              }).join('') + '</tr>';
+        const proveedores = [];
+        datos.grupos.forEach((g) => { if (proveedores.indexOf(g.compania) === -1) proveedores.push(g.compania); });
+        caja.innerHTML = proveedores.map((compania) => {
+          const grupos = datos.grupos.filter((g) => g.compania === compania);
+          const base = grupos[0];
+          const columnas = celdasDe(base);
+          const docs = compania === 'TELCEL' ? 'Estados de cuenta y adendums' : 'Facturas y adendums';
+          let html = '<section class="ln-fac-prov"><div class="ln-fac-prov-titulo">' + chipCompania(compania) + '<span>' + esc(docs) + '</span>' +
+            '<span class="ln-fac-suave">· corte el día ' + esc(grupos.map((g) => g.diaCorte).filter((d, i, l) => l.indexOf(d) === i).join(' y ')) + '</span></div>' +
+            '<div class="ln-fac-rejilla-scroll" data-scroll-x><table class="ln-fac-tabla"><thead><tr><th class="ln-fac-doc" scope="col">Documento</th>' +
+            columnas.map((c) => '<th scope="col" class="ln-fac-mes' + (c.mes === mesActual ? ' actual' : '') + '">' + esc(periodoCorto(c)) +
+              '<small>' + esc(c.corte.slice(0, 4)) + (c.mes === mesActual ? ' · en curso' : '') + '</small></th>').join('') + '</tr></thead><tbody>';
+          grupos.forEach((g) => {
+            html += '<tr class="ln-fac-grupo"><th colspan="' + (columnas.length + 1) + '" scope="rowgroup"><div class="ln-fac-grupo-fila">' +
+              '<strong>' + esc(g.razonCorta + (g.sinAdendum ? ' · SIM básicos' : '')) + '</strong>' +
+              '<span class="ln-fac-suave">' + esc(g.razon) + ' · corte el día ' + g.diaCorte + ' · ' + plural(g.cuentas.length, 'cuenta', 'cuentas') + '</span></div></th></tr>';
+            // Otro día de corte que el de la tabla: sus periodos, en su propia fila
+            if (g.diaCorte !== base.diaCorte) {
+              html += '<tr class="ln-fac-periodos"><th class="ln-fac-doc" scope="row">' + icono('calendar-range') + 'Su periodo</th>' +
+                celdasDe(g).map((c) => '<td class="' + (c.mes === mesActual ? 'actual' : '') + '">' + esc(periodoCorto(c)) + '</td>').join('') + '</tr>';
+            }
+            datos.filas.forEach((f, i) => {
+              if (f.grupo !== g.clave) return;
+              html += '<tr><th class="ln-fac-doc" scope="row">' + icono(f.clase === 'adendum' ? 'file-spreadsheet' : 'receipt') + esc(nombreDoc(g, f.clase)) + '</th>' +
+                f.celdas.map((c, j) => {
+                  const e = estadoVisible(c);
+                  const titulo = ESTADOS[e].nombre + ' · periodo ' + periodo(c) + (c.dias !== undefined && e !== 'cargado' ? ' · hace ' + plural(c.dias, 'día', 'días') : '');
+                  return '<td class="' + (c.mes === mesActual ? 'actual' : '') + '">' + (e === 'na' ? '<span class="ln-fac-celda ln-fac-e-na" title="Antes de que se cargara">' + textoCelda(c, f.clase) + '</span>'
+                    : '<button type="button" class="ln-fac-celda ln-fac-e-' + e + (c.cuadre ? ' cuadre' : '') + '" data-fac-celda="' + i + ':' + j + '" title="' + esc(titulo) + '">' + textoCelda(c, f.clase) + '</button>') + '</td>';
+                }).join('') + '</tr>';
+            });
           });
-        });
-        caja.innerHTML = html + '</tbody></table>';
-        // El mes en curso a la derecha, a la vista
-        caja.scrollLeft = caja.scrollWidth;
+          return html + '</tbody></table></div></section>';
+        }).join('');
+        // El periodo en curso a la derecha, a la vista
+        caja.querySelectorAll('.ln-fac-rejilla-scroll').forEach((s) => { s.scrollLeft = s.scrollWidth; });
         $('#ln-fac-leyenda', raiz).innerHTML = ['cargado', 'incompleto', 'camino', 'falta', 'proximo'].map((e) =>
           '<span class="ln-fac-leyenda-item"><span class="ln-fac-celda ln-fac-e-' + e + ' muestra">' + icono(ESTADOS[e].icono) + '</span>' + esc(ESTADOS[e].nombre) + '</span>').join('') +
           '<span class="ln-fac-leyenda-item"><span class="ln-fac-celda ln-fac-e-cargado cuadre muestra">' + icono('circle-check') + '</span>Del cuadre (reconstruido, sin la factura)</span>';

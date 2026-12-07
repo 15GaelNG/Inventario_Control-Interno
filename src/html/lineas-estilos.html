@@ -1477,11 +1477,16 @@
 
   /* El calendario */
   .ln-fac-calendario { padding: 0; overflow: hidden; }
-  .ln-fac-rejilla-caja { overflow-x: auto; min-height: 120px; }
+  .ln-fac-rejilla-caja { min-height: 120px; }
+  /* Una tabla por proveedor, cada una con su título y su propio deslizar de lado */
+  .ln-fac-prov + .ln-fac-prov { border-top: 1px solid var(--color-border); }
+  .ln-fac-prov-titulo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 14px 8px; font-weight: 600; font-size: var(--texto-m); }
+  .ln-fac-rejilla-scroll { overflow-x: auto; }
+  .ln-fac-periodos th, .ln-fac-periodos td { padding-top: 4px; padding-bottom: 4px; font-size: var(--texto-xs); color: var(--color-text-muted); white-space: nowrap; }
   .ln-fac-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--texto-s); }
   .ln-fac-tabla th, .ln-fac-tabla td { border-bottom: 1px solid var(--color-border); padding: 7px 8px; text-align: center; }
   .ln-fac-tabla thead th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-muted); font-weight: 600;
-    text-transform: capitalize; white-space: nowrap; }
+    white-space: nowrap; }
   .ln-fac-mes small { display: block; font-size: var(--texto-2xs); font-weight: 400; opacity: .8; }
   .ln-fac-tabla .actual { background: color-mix(in srgb, var(--color-primary-soft) 45%, transparent); }
   .ln-fac-tabla thead th.actual { color: var(--color-primary-texto); }
