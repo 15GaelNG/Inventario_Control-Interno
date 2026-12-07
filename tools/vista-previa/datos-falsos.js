@@ -1091,7 +1091,7 @@
       document.querySelector('.ln-fac-calendario').scrollIntoView({ block: 'start' }); await esperar(400);
     },
     'lineas-facturas-detalle': async () => {
-      await abrir('facturas-lineas'); (await hasta('.ln-fac-pend')).click(); await esperar(700);
+      await abrir('facturas-lineas'); (await hasta('.ln-fac-celda.ln-fac-e-falta')).click(); await esperar(700);
     },
     // Las pestañas del Panorama (30-oct): una escena por tema
     ...Object.fromEntries(['lineas', 'factura', 'equipos', 'ventas'].map((t) => ['lineas-panorama-' + t, async () => {

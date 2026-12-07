@@ -1448,32 +1448,7 @@
   .ln-fac-seccion { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--texto-l); }
   .ln-fac-nota { margin: 0; color: var(--color-text-muted); font-size: var(--texto-s); }
   .ln-fac-suave { color: var(--color-text-muted); font-weight: 400; }
-  .ln-fac-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
-  .ln-fac-filtro { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--color-borde-control); background: var(--color-surface); color: var(--color-text); font-size: var(--texto-s); }
-  .ln-fac-filtro[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
-  .ln-fac-cuenta { min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 700; text-align: center; }
 
-  /* Lo que falta: una tarjeta por documento y periodo */
-  .ln-fac-pendientes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 10px; margin-bottom: 26px; }
-  .ln-fac-pend { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px;
-    background: var(--color-surface); border: 1px solid var(--color-border); border-left: 4px solid var(--fac-falta);
-    border-radius: var(--radio-l); cursor: pointer; transition: box-shadow .15s ease, transform .15s ease; }
-  .ln-fac-pend.camino { border-left-color: var(--fac-camino); }
-  .ln-fac-pend:hover, .ln-fac-pend:focus-visible { box-shadow: 0 4px 14px rgba(6, 38, 58, .10); transform: translateY(-1px); }
-  .ln-fac-pend-marca { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .ln-fac-razon { font-weight: 700; font-size: var(--texto-s); letter-spacing: .04em; color: var(--color-text-muted); }
-  .ln-fac-pend-titulo { font-weight: 600; font-size: var(--texto-m); }
-  .ln-fac-pend-sub { margin-top: 3px; font-size: var(--texto-s); color: var(--color-text-muted); }
-  .ln-fac-cuentas { font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .ln-fac-pend-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  .ln-fac-dias { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: var(--texto-xs); font-weight: 700;
-    white-space: nowrap; color: var(--fac-falta); background: color-mix(in srgb, var(--fac-falta) 12%, transparent); }
-  .ln-fac-dias.camino { color: var(--fac-camino); background: color-mix(in srgb, var(--fac-camino) 12%, transparent); }
-  .ln-fac-vacio { grid-column: 1 / -1; }
-  .ln-fac-vacio { display: flex; align-items: center; gap: 12px; padding: 18px; border-radius: var(--radio-l); color: var(--color-text-muted);
-    border: 1px dashed color-mix(in srgb, var(--fac-cargado) 45%, transparent); background: color-mix(in srgb, var(--fac-cargado) 6%, var(--color-surface)); }
-  .ln-fac-vacio > .ln-icon { width: 22px; height: 22px; color: var(--fac-cargado); }
 
   /* El calendario */
   .ln-fac-calendario { display: grid; gap: 16px; }
@@ -1533,13 +1508,10 @@
   .ln-fac-det-acciones p { margin: 0; font-size: var(--texto-s); padding: 10px 12px; border-radius: var(--radio-m); background: var(--color-bg); }
 
   @media (max-width: 640px) {
-    .ln-fac-pend { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    .ln-fac-pend-marca { flex-direction: row; align-items: center; }
-    .ln-fac-pend-lado { flex-direction: row; align-items: center; justify-content: space-between; }
     .ln-fac-doc { min-width: 130px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ln-fac-pend, .ln-fac-celda { transition: none; }
-    .ln-fac-pend:hover, button.ln-fac-celda:hover { transform: none; }
+    .ln-fac-celda { transition: none; }
+    button.ln-fac-celda:hover { transform: none; }
   }
 </style>
