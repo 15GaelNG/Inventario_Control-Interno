@@ -248,11 +248,12 @@
         if (ci >= 0) abrirCelda(fi, ci);
       }
 
-      function cargar() {
+      // forzar: «Actualizar» rehace el cálculo con lo que tienen las hojas ahora (cargar.py escribe sin que el sistema se entere)
+      function cargar(forzar) {
         const turno = ++solicitud;
         const boton = $('#ln-fac-actualizar', raiz);
         boton.disabled = true;
-        return llamar('apiLineasFacturasEstado').then((r) => {
+        return llamar('apiLineasFacturasEstado', !!forzar).then((r) => {
           if (!vigente() || turno !== solicitud) return;
           datos = r;
           // Lo pendiente lleva su estado visible (para la lista) igual que la celda
@@ -272,7 +273,7 @@
         }).finally(() => { if (vigente()) boton.disabled = false; });
       }
 
-      $('#ln-fac-actualizar', raiz).addEventListener('click', cargar);
+      $('#ln-fac-actualizar', raiz).addEventListener('click', () => cargar(true));
       refreshIcons();
       cargar();
     }

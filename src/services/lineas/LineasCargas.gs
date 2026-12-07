@@ -11,7 +11,7 @@
  *     que va al último corte en o antes de su FECHA DEL ARCHIVO (el de GPH del 3-nov es del corte del 27-oct).
  * Columnas = los meses (el corte de cada grupo en ese mes), del más viejo al que corre.
  *
- *   estado(hoy)         → lo de la pantalla, guardado mientras FACTURAS, ADENDUMS y CUENTAS no cambien (y por día)
+ *   estado(forzar)      → lo de la pantalla, guardado 30 min (por día; forzar: lo rehace con lo que hay en las hojas)
  *   armar_(datos, hoy)  → puro (tests/lineas-facturas-estado.test.cjs)
  *   sinMontos(r)        → la misma respuesta sin totales: TelefoniaService.facturasEstado la usa sin la sección de facturación
  */
@@ -257,14 +257,17 @@ const LineasCargas = (function () {
       .map((v) => ix.map((i) => (i < 0 ? '' : v[i - desde])));
   }
 
-  /** Lo de la pantalla. Se rehace cuando cambia una de las tres pestañas, y cada día (los estados dependen de hoy). */
-  function estado() {
+  /**
+   * Lo de la pantalla, guardado 30 min por día (los estados dependen de hoy). cargar.py escribe con la API de Sheets y el
+   * sistema no se entera: por eso no se guarda más, y «Actualizar» (forzar) lo rehace con lo que tienen las hojas ahora.
+   */
+  function estado(forzar) {
     const hoy = Utilities.formatDate(new Date(), LineasDatos.zona(), 'yyyy-MM-dd');
     return LineasDatos.recordar('facturas_estado_v1_' + hoy, ['FACTURAS', 'ADENDUMS', 'CUENTAS'], () => armar_({
       cuentas: columnas_('CUENTAS', COLS_CUENTAS, 1),
       facturas: columnas_('FACTURAS', COLS_FACTURAS, 2),
       adendums: columnas_('ADENDUMS', COLS_ADENDUMS, 3),
-    }, hoy), 21600);
+    }, hoy), 1800, !!forzar);
   }
 
   /** Sin la sección de facturación: sin totales (la caché es de todos, así que se copia) */

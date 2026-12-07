@@ -133,5 +133,5 @@ test('sin la sección de facturación no van los totales', () => {
 test('la pantalla y el permiso: módulo propio, en el menú de Líneas, sin alcance', () => {
   assert.match(read('src/config/Modulos.gs'), /\{ id: 'facturas-lineas', etiqueta: 'Facturas y adendums' \}/);
   assert.match(read('src/html/js/app.html'), /vista: 'facturas-lineas'[^\n]*requiere: 'facturas-lineas'[^\n]*plantilla: 'tpl-lineas-facturas'[^\n]*Lineas\.initFacturas\(\)/);
-  assert.match(read('src/services/TelefoniaService.gs'), /function facturasEstado\(token\) \{\s+const sesion = sinAlcance_\(Permisos\.puedeLeer\(token, 'facturas-lineas'\)\);/);
+  assert.match(read('src/services/TelefoniaService.gs'), /function facturasEstado\(token, forzar\) \{\s+const sesion = sinAlcance_\(Permisos\.puedeLeer\(token, 'facturas-lineas'\)\);/);
 });

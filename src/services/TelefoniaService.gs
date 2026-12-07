@@ -952,9 +952,9 @@ const TelefoniaService = (function () {
    * periodo (LineasCargas). Son de todas las cuentas: nada para quien está limitado a su área. Los totales, solo con la
    * sección de facturación (la caché es de todos).
    */
-  function facturasEstado(token) {
+  function facturasEstado(token, forzar) {
     const sesion = sinAlcance_(Permisos.puedeLeer(token, 'facturas-lineas'));
-    const r = LineasCargas.estado();
+    const r = LineasCargas.estado(!!forzar);
     return veFacturacion_(sesion) ? r : LineasCargas.sinMontos(r);
   }
 

@@ -3169,7 +3169,9 @@ test('Líneas: «Recargar datos» también vacía las hojas que la lectura guard
   const limpiar = lectura.slice(lectura.indexOf('  function limpiarCaches() {'), lectura.indexOf('  return {', lectura.indexOf('  function limpiarCaches() {')));
   assert.match(limpiar, /LineasRepo\.borrarCaches\(\);/);
   assert.match(limpiar, /nuevas\.map\(\(n\) => 'enc_' \+ n\)/);
-  assert.match(limpiar, /LineasDatos\.tocar\(\[HOJAS\.LINEAS, HOJAS\.EQUIPOS, HOJAS\.ASIGNACIONES, HOJAS\.ADENDUMS\]\);/);
+  // FACTURAS y CUENTAS también (7-dic): cargar.py las escribe con la API de Sheets y el sistema no se entera (Facturas y
+  // adendums, el cobro de Resguardos)
+  assert.match(limpiar, /LineasDatos\.tocar\(\[HOJAS\.LINEAS, HOJAS\.EQUIPOS, HOJAS\.ASIGNACIONES, HOJAS\.ADENDUMS, 'FACTURAS', 'CUENTAS'\]\);/);
   assert.match(lectura, /const nombres = \[HOJAS\.LINEAS, HOJAS\.EQUIPOS, HOJAS\.ASIGNACIONES, HOJAS\.ADENDUMS\];/,
     'si la lectura guarda otra hoja, «Recargar datos» también debe tocarla');
 });

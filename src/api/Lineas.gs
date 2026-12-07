@@ -138,8 +138,8 @@ function apiLineasPanorama(token, forzar) {
   return TelefoniaService.panorama(token, forzar);
 }
 // «Facturas y adendums» (7-dic): qué documentos del proveedor ya están cargados y cuáles faltan
-function apiLineasFacturasEstado(token) {
-  return TelefoniaService.facturasEstado(token);
+function apiLineasFacturasEstado(token, forzar) {
+  return TelefoniaService.facturasEstado(token, forzar);
 }
 function apiLineasFormularioMasivo(token, accion) {
   return TelefoniaService.formularioMasivo(token, accion);
