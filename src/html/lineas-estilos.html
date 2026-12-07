@@ -1430,4 +1430,111 @@
     .vn-cajon { max-height: 150px; }
     .vn-vista { min-height: 420px; }
   }
+  /* ============ Facturas y adendums (lineas-facturas.html, 7-dic) ============
+     Cada estado con su color: verde cargado, ámbar incompleto, azul en camino, rojo falta, punteado el próximo corte.
+     Los tonos salen de la escala (--tono-*), así se aclaran solos en modo oscuro. */
+  .ln-fac { --fac-cargado: var(--tono-verde); --fac-incompleto: var(--tono-ambar); --fac-camino: var(--tono-azul);
+    --fac-falta: var(--tono-rojo); --fac-proximo: var(--tono-pizarra); }
+  .ln-fac-hoy { display: flex; align-items: center; gap: 12px; padding: 14px 18px; margin-bottom: 16px; border-radius: var(--radio-xl);
+    background: color-mix(in srgb, var(--fac-camino) 9%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--fac-camino) 30%, transparent);
+    font-size: var(--texto-m); min-height: 52px; }
+  .ln-fac-hoy > .ln-icon { flex: none; width: 22px; height: 22px; color: var(--fac-camino); }
+  .ln-fac-hoy-falta { background: color-mix(in srgb, var(--fac-falta) 8%, var(--color-surface)); border-color: color-mix(in srgb, var(--fac-falta) 30%, transparent); }
+  .ln-fac-hoy-falta > .ln-icon { color: var(--fac-falta); }
+  .ln-fac-hoy-ok { background: color-mix(in srgb, var(--fac-cargado) 9%, var(--color-surface)); border-color: color-mix(in srgb, var(--fac-cargado) 30%, transparent); }
+  .ln-fac-hoy-ok > .ln-icon { color: var(--fac-cargado); }
+
+  .ln-fac-encabezado { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0 10px; }
+  .ln-fac-seccion { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--texto-l); }
+  .ln-fac-nota { margin: 0; color: var(--color-text-muted); font-size: var(--texto-s); }
+  .ln-fac-suave { color: var(--color-text-muted); font-weight: 400; }
+  .ln-fac-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ln-fac-filtro { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--color-borde-control); background: var(--color-surface); color: var(--color-text); font-size: var(--texto-s); }
+  .ln-fac-filtro[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+  .ln-fac-cuenta { min-width: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 700; text-align: center; }
+
+  /* Lo que falta: una tarjeta por documento y periodo */
+  .ln-fac-pendientes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 10px; margin-bottom: 26px; }
+  .ln-fac-pend { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 16px;
+    background: var(--color-surface); border: 1px solid var(--color-border); border-left: 4px solid var(--fac-falta);
+    border-radius: var(--radio-l); cursor: pointer; transition: box-shadow .15s ease, transform .15s ease; }
+  .ln-fac-pend.camino { border-left-color: var(--fac-camino); }
+  .ln-fac-pend:hover, .ln-fac-pend:focus-visible { box-shadow: 0 4px 14px rgba(6, 38, 58, .10); transform: translateY(-1px); }
+  .ln-fac-pend-marca { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .ln-fac-razon { font-weight: 700; font-size: var(--texto-s); letter-spacing: .04em; color: var(--color-text-muted); }
+  .ln-fac-pend-titulo { font-weight: 600; font-size: var(--texto-m); }
+  .ln-fac-pend-sub { margin-top: 3px; font-size: var(--texto-s); color: var(--color-text-muted); }
+  .ln-fac-cuentas { font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .ln-fac-pend-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .ln-fac-dias { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: var(--texto-xs); font-weight: 700;
+    white-space: nowrap; color: var(--fac-falta); background: color-mix(in srgb, var(--fac-falta) 12%, transparent); }
+  .ln-fac-dias.camino { color: var(--fac-camino); background: color-mix(in srgb, var(--fac-camino) 12%, transparent); }
+  .ln-fac-vacio { grid-column: 1 / -1; }
+  .ln-fac-vacio { display: flex; align-items: center; gap: 12px; padding: 18px; border-radius: var(--radio-l); color: var(--color-text-muted);
+    border: 1px dashed color-mix(in srgb, var(--fac-cargado) 45%, transparent); background: color-mix(in srgb, var(--fac-cargado) 6%, var(--color-surface)); }
+  .ln-fac-vacio > .ln-icon { width: 22px; height: 22px; color: var(--fac-cargado); }
+
+  /* El calendario */
+  .ln-fac-calendario { padding: 0; overflow: hidden; }
+  .ln-fac-rejilla-caja { overflow-x: auto; min-height: 120px; }
+  .ln-fac-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--texto-s); }
+  .ln-fac-tabla th, .ln-fac-tabla td { border-bottom: 1px solid var(--color-border); padding: 7px 8px; text-align: center; }
+  .ln-fac-tabla thead th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-muted); font-weight: 600;
+    text-transform: capitalize; white-space: nowrap; }
+  .ln-fac-mes small { display: block; font-size: var(--texto-2xs); font-weight: 400; opacity: .8; }
+  .ln-fac-tabla .actual { background: color-mix(in srgb, var(--color-primary-soft) 45%, transparent); }
+  .ln-fac-tabla thead th.actual { color: var(--color-primary-texto); }
+  .ln-fac-doc { position: sticky; left: 0; z-index: 1; text-align: left !important; white-space: nowrap; background: var(--color-surface);
+    font-weight: 500; min-width: 170px; }
+  .ln-fac-doc .ln-icon { margin-right: 6px; color: var(--color-text-muted); }
+  .ln-fac-grupo th { position: sticky; left: 0; text-align: left; padding: 14px 12px 6px; background: var(--color-bg); }
+  .ln-fac-grupo-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ln-fac-celda { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 78px; padding: 5px 9px;
+    border-radius: 999px; border: 1px solid transparent; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
+    color: var(--fac-c); background: color-mix(in srgb, var(--fac-c) 13%, transparent); transition: transform .12s ease, box-shadow .12s ease; }
+  button.ln-fac-celda:hover, button.ln-fac-celda:focus-visible { transform: scale(1.05); box-shadow: 0 0 0 2px color-mix(in srgb, var(--fac-c) 35%, transparent); }
+  .ln-fac-celda .ln-icon { width: 14px; height: 14px; }
+  .ln-fac-e-cargado { --fac-c: var(--fac-cargado); }
+  .ln-fac-e-incompleto { --fac-c: var(--fac-incompleto); }
+  .ln-fac-e-camino { --fac-c: var(--fac-camino); }
+  .ln-fac-e-falta { --fac-c: var(--fac-falta); background: color-mix(in srgb, var(--fac-falta) 18%, transparent); border-color: color-mix(in srgb, var(--fac-falta) 40%, transparent); }
+  .ln-fac-e-proximo { --fac-c: var(--fac-proximo); background: transparent; border: 1px dashed color-mix(in srgb, var(--fac-proximo) 55%, transparent); font-weight: 500; }
+  .ln-fac-e-na { --fac-c: var(--fac-proximo); background: transparent; cursor: default; min-width: 0; }
+  .ln-fac-celda.cuadre { border: 1px dashed color-mix(in srgb, var(--fac-c) 60%, transparent); background: color-mix(in srgb, var(--fac-c) 6%, transparent); }
+  .ln-fac-guion { opacity: .5; }
+  .ln-fac-leyenda { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 14px; border-top: 1px solid var(--color-border);
+    font-size: var(--texto-xs); color: var(--color-text-muted); }
+  .ln-fac-leyenda-item { display: inline-flex; align-items: center; gap: 6px; }
+  .ln-fac-celda.muestra { min-width: 0; padding: 3px 6px; cursor: default; }
+
+  /* El detalle (panel lateral) */
+  .ln-fac-det-estado { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 14px; border-radius: var(--radio-l);
+    color: var(--color-text); background: color-mix(in srgb, var(--fac-c) 10%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--fac-c) 30%, transparent); }
+  .ln-fac-det-estado > .ln-icon { flex: none; width: 22px; height: 22px; color: var(--fac-c); }
+  .ln-fac-det-estado strong { display: block; color: var(--fac-c); }
+  .ln-fac-det-estado span { font-size: var(--texto-s); color: var(--color-text-muted); }
+  .dt-panel .ln-fac-e-cargado, .dt-panel .ln-fac-e-incompleto, .dt-panel .ln-fac-e-camino, .dt-panel .ln-fac-e-falta, .dt-panel .ln-fac-e-proximo {
+    --fac-cargado: var(--tono-verde); --fac-incompleto: var(--tono-ambar); --fac-camino: var(--tono-azul); --fac-falta: var(--tono-rojo); --fac-proximo: var(--tono-pizarra); }
+  .ln-fac-det-cuentas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .ln-fac-det-cuentas li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radio-m); }
+  .ln-fac-det-cuentas li > .ln-icon { flex: none; margin-top: 2px; color: var(--tono-verde); }
+  .ln-fac-det-cuentas li.falta { border-style: dashed; }
+  .ln-fac-det-cuentas li.falta > .ln-icon { color: var(--tono-rojo); }
+  .ln-fac-det-cuenta { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ln-fac-det-archivo { font-size: var(--texto-xs); color: var(--color-text-muted); margin-top: 2px; word-break: break-word; }
+  .ln-fac-det-total { margin: 14px 0 0; font-size: var(--texto-s); }
+  .ln-fac-det-acciones { margin-top: 18px; display: grid; gap: 8px; }
+  .ln-fac-det-acciones p { margin: 0; font-size: var(--texto-s); padding: 10px 12px; border-radius: var(--radio-m); background: var(--color-bg); }
+
+  @media (max-width: 640px) {
+    .ln-fac-pend { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .ln-fac-pend-marca { flex-direction: row; align-items: center; }
+    .ln-fac-pend-lado { flex-direction: row; align-items: center; justify-content: space-between; }
+    .ln-fac-doc { min-width: 130px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ln-fac-pend, .ln-fac-celda { transition: none; }
+    .ln-fac-pend:hover, button.ln-fac-celda:hover { transform: none; }
+  }
 </style>

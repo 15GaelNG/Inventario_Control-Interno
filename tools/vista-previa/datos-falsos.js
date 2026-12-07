@@ -513,6 +513,29 @@
       { id: 63, nombre: 'Solicitud - Análisis de Datos', modulo: '', moduloEtiqueta: '', campos: [] }],
     apiHelpdeskGuardados: JSON.stringify([]),
     // ---------- Líneas Telefónicas (fase 0 de la homologación: Líneas no tenía escenas) ----------
+    // Facturas y adendums (7-dic): el cálculo real (construir.js pone window.__LineasCargas) con cuentas inventadas al 7-dic.
+    // Telcel EMPRESA UNO al día hasta octubre (jun–ago del cuadre); FRACCIONADORA DOS con octubre a medias; AT&T plan sin
+    // adendum de octubre ni noviembre; SIM sin adendum
+    apiLineasFacturasEstado: () => {
+      const cuentas = [['11100001', 'TELCEL', 'EMPRESA UNO SERVICIOS SC', 'EUS050620AB1', '27', 'PLANES'],
+        ['11100002', 'TELCEL', 'EMPRESA UNO SERVICIOS SC', 'EUS050620AB1', '27', 'PLANES'], ['11100003', 'TELCEL', 'EMPRESA UNO SERVICIOS SC', 'EUS050620AB1', '27', 'PLANES'],
+        ['22200001', 'TELCEL', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '27', 'PLANES'], ['22200002', 'TELCEL', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '27', 'PLANES'],
+        ['333000111', 'AT&T', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '15', 'PLANES'], ['333000222', 'AT&T', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '15', 'PLANES'],
+        ['444000333', 'AT&T', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '11', 'SIM BASICOS']];
+      const f = [];
+      const add = (c, d, n, t, a, carga) => { for (let i = 0; i < n; i++) f.push([c, d, t / n, a, carga]); };
+      ['06', '07', '08', '09', '10'].forEach((m) => ['11100001', '11100002', '11100003'].forEach((c, i) => add(c, '27/' + m + '/2026', [180, 4, 2][i], [52000, 1200, 650][i],
+        m < '09' ? 'Estado de cuenta Telcel EUS · AGREGADO POR CUADRE (REPORTE LÍNEAS, 29/10/2026)' : 'Estado de cuenta Telcel EUS · ' + m + '/2026', m < '09' ? '29/10/2026' : '26/11/2026')));
+      ['06', '07', '08', '09'].forEach((m) => ['22200001', '22200002'].forEach((c, i) => add(c, '27/' + m + '/2026', [120, 12][i], [33000, 3100][i], 'Estado de cuenta Telcel FDO · ' + m + '/2026', '26/11/2026')));
+      add('22200001', '27/10/2026', 118, 32500, 'Estado de cuenta Telcel FDO · octubre 2026', '26/11/2026');
+      ['06', '07', '08', '09', '10', '11'].forEach((m) => ['333000111', '333000222'].forEach((c, i) => add(c, '15/' + m + '/2026', [10, 415][i], [2500, 118000][i],
+        'Factura AT&T · ' + m + '/2026', m === '11' ? '07/12/2026' : '26/11/2026')));
+      ['06', '07', '08', '09', '10', '11'].forEach((m) => add('444000333', '11/' + m + '/2026', 70, 1800, 'Factura AT&T SIM básicos · ' + m + '/2026', '26/11/2026'));
+      const a = [['11100001', 'Adendum Telcel EUS · septiembre 2026', '28/09/2026', '26/11/2026'], ['11100001', 'Adendum Telcel EUS · noviembre 2026', '03/11/2026', '26/11/2026'],
+        ['22200001', 'Adendum Telcel FDO · septiembre 2026', '29/09/2026', '26/11/2026'], ['22200001', 'Adendum Telcel FDO · octubre 2026', '30/10/2026', '26/11/2026'],
+        ['333000111', 'Barrido AT&T · septiembre 2026', '18/09/2026', '26/11/2026']];
+      return window.__LineasCargas.armar_({ cuentas: cuentas, facturas: f, adendums: a }, '2026-12-07');
+    },
     // El Panorama (LineasPanorama.panorama): registros en columnas y la comparación contra la factura (29-oct)
     apiLineasPanorama: (() => {
       const meses = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
@@ -1061,6 +1084,15 @@
       fila.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 80, clientY: r.top + 10 })); await esperar(600);
     },
     'lineas-panorama': async () => { await abrir('panorama-lineas'); await esperar(800); },
+    // Facturas y adendums (7-dic): la pantalla y el detalle de una celda que falta
+    'lineas-facturas': async () => { await abrir('facturas-lineas'); await hasta('.ln-fac-celda'); await esperar(500); },
+    'lineas-facturas-calendario': async () => {
+      await abrir('facturas-lineas'); (await hasta('.ln-fac-calendario .ln-fac-celda')); await esperar(400);
+      document.querySelector('.ln-fac-calendario').scrollIntoView({ block: 'start' }); await esperar(400);
+    },
+    'lineas-facturas-detalle': async () => {
+      await abrir('facturas-lineas'); (await hasta('.ln-fac-pend')).click(); await esperar(700);
+    },
     // Las pestañas del Panorama (30-oct): una escena por tema
     ...Object.fromEntries(['lineas', 'factura', 'equipos', 'ventas'].map((t) => ['lineas-panorama-' + t, async () => {
       await abrir('panorama-lineas'); await esperar(800);

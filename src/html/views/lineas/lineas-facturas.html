@@ -1,0 +1,35 @@
+<!-- Facturas y adendums (usuario, 7-dic): qué documentos del proveedor ya están cargados y cuáles faltan (lineas-facturas.html) -->
+<template id="tpl-lineas-facturas">
+  <div class="ln-modulo ln-fac" id="ln-facturas">
+    <div class="page-header">
+      <div>
+        <h2><i data-lucide="calendar-check" class="ico"></i> Facturas y adendums</h2>
+        <p class="page-subtitle">Lo que ya está en el sistema, lo que está por llegar y lo que hay que pedirle al proveedor, por cuenta y por periodo.</p>
+      </div>
+      <div class="page-header-actions">
+        <button type="button" class="secondary" id="ln-fac-actualizar"><i data-lucide="refresh-cw" class="ico"></i> Actualizar</button>
+      </div>
+    </div>
+
+    <!-- La frase de hoy y los números -->
+    <div class="ln-fac-hoy" id="ln-fac-hoy" data-carga="bloque"></div>
+    <div class="stat-row" id="ln-fac-kpis" data-carga="kpis" data-carga-n="4"></div>
+
+    <!-- Lo que falta: lo accionable primero -->
+    <div class="ln-fac-encabezado">
+      <h3 class="ln-fac-seccion"><i data-lucide="inbox" class="ico"></i> Lo que falta</h3>
+      <div class="ln-fac-filtros" id="ln-fac-filtros" role="group" aria-label="Qué mostrar"></div>
+    </div>
+    <div class="ln-fac-pendientes" id="ln-fac-pendientes" data-carga="lista" data-carga-n="3"></div>
+
+    <!-- El calendario: documentos por periodo -->
+    <div class="ln-fac-encabezado">
+      <h3 class="ln-fac-seccion"><i data-lucide="calendar-range" class="ico"></i> Calendario de cargas</h3>
+      <p class="ln-fac-nota">Clic en una celda para ver cada cuenta.</p>
+    </div>
+    <div class="card card-compacta ln-fac-calendario">
+      <div class="ln-fac-rejilla-caja" id="ln-fac-rejilla" data-scroll-x data-carga="bloque"></div>
+      <div class="ln-fac-leyenda" id="ln-fac-leyenda"></div>
+    </div>
+  </div>
+</template>

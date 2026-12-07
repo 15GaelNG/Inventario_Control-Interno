@@ -1,0 +1,282 @@
+<script>
+  /**
+   * lineas-facturas.html — Facturas y adendums (usuario, 7-dic): qué documentos del proveedor ya están en el sistema y
+   * cuáles faltan, por cuenta y por periodo (apiLineasFacturasEstado → LineasCargas.gs). Solo consulta: los carga
+   * tools/lineas-proveedor/cargar.py.
+   *   - Arriba, la frase de hoy y los números (clic: filtra «Lo que falta»).
+   *   - «Lo que falta»: una tarjeta por documento y periodo, lo más atrasado primero, con «Copiar solicitud» (el texto para
+   *     pedírselo al proveedor).
+   *   - «Calendario de cargas»: cada documento (filas, por proveedor y razón social) en cada mes (columnas); clic en una
+   *     celda abre el detalle por cuenta en el panel lateral.
+   * Los totales solo llegan con la sección de facturación (r.sinMontos).
+   */
+  (function () {
+    'use strict';
+    const { $, abrirPanelLateral, aviso, chipCompania, copiarTexto, dinero, esc, icono, llamar, mensajeError, miles, montaje } = Lineas.comun;
+
+    // Cada estado de una celda: su nombre, su ícono y su clase de color (lineas-estilos.html, .ln-fac-e-…)
+    const ESTADOS = {
+      cargado: { nombre: 'Cargado', icono: 'circle-check' },
+      incompleto: { nombre: 'Incompleto', icono: 'circle-dashed' },
+      camino: { nombre: 'En camino', icono: 'clock' },
+      falta: { nombre: 'Falta', icono: 'circle-x' },
+      proximo: { nombre: 'Próximo corte', icono: 'calendar' },
+      na: { nombre: 'No se esperaba', icono: 'minus' },
+    };
+    const FILTROS = [
+      { id: 'todo', nombre: 'Todo' },
+      { id: 'falta', nombre: 'Falta pedir' },
+      { id: 'camino', nombre: 'En camino' },
+    ];
+
+    const fechaLarga = (ymd) => (ymd ? Formato.fechaTexto(ymd) : '');
+    const fechaCorta = (ymd) => fechaLarga(ymd).replace(/ \d{4}$/, '');
+    const ddmmaaaa = (ymd) => (ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '');
+    /** El estado que se pinta: lo que falta dentro de la gracia se ve «En camino» */
+    const estadoVisible = (c) => ((c.estado === 'falta' || c.estado === 'incompleto') && c.enCamino ? (c.estado === 'falta' ? 'camino' : 'incompleto') : c.estado);
+    const plural = (n, uno, varios) => miles(n) + ' ' + (n === 1 ? uno : varios);
+
+    function initFacturas() {
+      const n = ++montaje.n;
+      const raiz = document.getElementById('ln-facturas');
+      const vigente = () => n === montaje.n && document.body.contains(raiz);
+      let datos = null;
+      let filtro = 'todo';
+      let solicitud = 0;
+
+      // ---------- Nombres ----------
+      const grupoDe = (clave) => (datos.grupos || []).filter((g) => g.clave === clave)[0] || {};
+      const nombreGrupo = (g) => g.proveedor + ' ' + g.razonCorta + (g.sinAdendum ? ' · SIM básicos' : '');
+      const nombreDoc = (g, clase) => (clase === 'adendum' ? 'Adendum' : g.compania === 'TELCEL' ? 'Estados de cuenta' : 'Facturas');
+      const periodo = (p) => fechaCorta(p.inicio) + ' → ' + fechaLarga(p.corte);
+
+      /** El texto para pedirle al proveedor lo que falta (lo copia «Copiar solicitud») */
+      function textoSolicitud(p) {
+        const g = grupoDe(p.grupo);
+        const que = p.clase === 'adendum' ? 'el adendum' : g.compania === 'TELCEL' ? 'el estado de cuenta' : 'la factura';
+        const cuentas = p.clase === 'factura' && p.faltan && p.faltan.length
+          ? (p.faltan.length === 1 ? ' de la cuenta ' + p.faltan[0] : ' de las cuentas ' + p.faltan.join(', ')) : '';
+        return 'Hola, buen día. Nos falta ' + que + ' de ' + g.proveedor + (g.razon ? ' (' + g.razon + ')' : '') + cuentas +
+          ' del periodo ' + ddmmaaaa(p.inicio) + ' al ' + ddmmaaaa(p.corte) + '. ¿Nos lo pueden compartir, por favor? Gracias.';
+      }
+      function copiarSolicitud(p) {
+        return copiarTexto(textoSolicitud(p)).then((ok) => {
+          aviso(ok ? 'Solicitud copiada: pégala en el correo o mensaje al proveedor.' : icono('triangle-alert', 'ln-alerta') + ' El navegador no permitió copiar.', 5000);
+        });
+      }
+
+      // ---------- La frase de hoy y los números ----------
+      function pintarHoy() {
+        const r = datos.resumen;
+        const u = r.ultimaCarga;
+        const ultima = u ? 'Lo último se cargó el ' + fechaLarga(u.carga) + ' (' + nombreDoc(grupoDe(u.clave), u.clase).toLowerCase() + ' ' +
+          nombreGrupo(grupoDe(u.clave)) + ').' : '';
+        const caja = $('#ln-fac-hoy', raiz);
+        caja.removeAttribute('data-carga');
+        if (!r.faltan && !r.enCamino) {
+          caja.className = 'ln-fac-hoy ln-fac-hoy-ok';
+          caja.innerHTML = icono('party-popper') + '<div><strong>Todo al día.</strong> ' + esc(ultima) + '</div>';
+          return;
+        }
+        caja.className = 'ln-fac-hoy' + (r.faltan ? ' ln-fac-hoy-falta' : '');
+        const partes = [];
+        if (r.faltan) partes.push('<strong>' + esc(plural(r.faltan, 'documento por pedir', 'documentos por pedir')) + '</strong>');
+        if (r.enCamino) partes.push(esc(plural(r.enCamino, 'en camino', 'en camino')));
+        caja.innerHTML = icono(r.faltan ? 'bell-ring' : 'clock') + '<div>' + partes.join(' · ') + '. ' + esc(ultima) + '</div>';
+      }
+
+      function pintarKpis() {
+        const r = datos.resumen;
+        const u = r.ultimaCarga;
+        const tiles = [
+          { icono: 'circle-x', valor: miles(r.faltan), etiqueta: 'Falta pedir', clase: r.faltan ? 'stat-tile-warn' : '', filtro: 'falta' },
+          { icono: 'clock', valor: miles(r.enCamino), etiqueta: 'En camino', titulo: 'Ya pasó el corte, pero todavía dentro de lo que suele tardar en llegar', filtro: 'camino' },
+          { icono: 'circle-check', valor: miles(r.alDia) + ' de ' + miles(r.documentos), etiqueta: 'Documentos al día', clase: 'stat-tile-ok', titulo: 'Documentos cuyo último corte vencido ya está completo' },
+          { icono: 'upload', valor: u ? fechaCorta(u.carga) : '—', etiqueta: 'Última carga' },
+        ];
+        const caja = $('#ln-fac-kpis', raiz);
+        caja.removeAttribute('data-carga');
+        caja.innerHTML = tiles.map((t) => '<div class="stat-tile ' + (t.clase || '') + (t.filtro ? ' stat-tile-clickable' + (t.filtro === filtro ? ' stat-tile-activo' : '') : '') + '"' +
+          (t.filtro ? ' role="button" tabindex="0" data-fac-filtro="' + t.filtro + '"' : '') + (t.titulo ? ' title="' + esc(t.titulo) + '"' : '') + '>' +
+          '<div class="stat-icon">' + icono(t.icono) + '</div><div><div class="stat-value">' + esc(t.valor) + '</div>' +
+          '<div class="stat-label">' + esc(t.etiqueta) + '</div></div></div>').join('');
+      }
+
+      // ---------- Lo que falta ----------
+      function pintarFiltros() {
+        const cuenta = { todo: datos.pendientes.length, falta: datos.resumen.faltan, camino: datos.resumen.enCamino };
+        $('#ln-fac-filtros', raiz).innerHTML = FILTROS.map((f) => '<button type="button" class="ln-fac-filtro" data-fac-filtro="' + f.id + '" aria-pressed="' +
+          (f.id === filtro) + '">' + esc(f.nombre) + ' <span class="ln-fac-cuenta">' + miles(cuenta[f.id]) + '</span></button>').join('');
+      }
+
+      function pintarPendientes() {
+        const caja = $('#ln-fac-pendientes', raiz);
+        caja.removeAttribute('data-carga');
+        const lista = datos.pendientes.filter((p) => filtro === 'todo' || (filtro === 'camino' ? p.enCamino : !p.enCamino));
+        if (!lista.length) {
+          caja.innerHTML = '<div class="ln-fac-vacio">' + icono('circle-check') + '<div><strong>Nada pendiente' +
+            (filtro === 'todo' ? '' : ' aquí') + '.</strong> Todo lo que ya debió llegar está en el sistema.</div></div>';
+          return;
+        }
+        caja.innerHTML = lista.map((p) => {
+          const g = grupoDe(p.grupo);
+          const i = datos.pendientes.indexOf(p);
+          const cuantas = p.clase === 'factura'
+            ? (p.estan ? 'falta' + (p.esperadas - p.estan === 1 ? ' ' : 'n ') + miles(p.esperadas - p.estan) + ' de ' + miles(p.esperadas) + ' cuentas' : p.esperadas === 1 ? 'falta su cuenta' : 'faltan las ' + miles(p.esperadas) + ' cuentas')
+            : '';
+          const dias = p.enCamino
+            ? '<span class="ln-fac-dias camino">' + icono('clock') + ' en camino · ' + esc(plural(p.dias, 'día', 'días')) + '</span>'
+            : '<span class="ln-fac-dias">' + icono('triangle-alert') + ' hace ' + esc(plural(p.dias, 'día', 'días')) + '</span>';
+          return '<article class="ln-fac-pend ' + (p.enCamino ? 'camino' : 'falta') + '" data-fac-pend="' + i + '" tabindex="0" role="button" aria-label="' +
+            esc('Ver detalle: ' + nombreDoc(g, p.clase) + ' ' + nombreGrupo(g) + ', corte ' + fechaLarga(p.corte)) + '">' +
+            '<div class="ln-fac-pend-marca">' + chipCompania(g.compania) + '<span class="ln-fac-razon" title="' + esc(g.razon) + '">' + esc(g.razonCorta) + '</span></div>' +
+            '<div class="ln-fac-pend-cuerpo">' +
+              '<div class="ln-fac-pend-titulo">' + esc(nombreDoc(g, p.clase)) + (g.sinAdendum ? ' · SIM básicos' : '') + ' <span class="ln-fac-suave">· corte ' + esc(fechaLarga(p.corte)) + '</span></div>' +
+              '<div class="ln-fac-pend-sub">Periodo ' + esc(periodo(p)) + (cuantas ? ' · ' + esc(cuantas) : '') +
+                (p.faltan && p.faltan.length ? ': <span class="ln-fac-cuentas">' + p.faltan.map(esc).join(', ') + '</span>' : '') + '</div>' +
+            '</div>' +
+            '<div class="ln-fac-pend-lado">' + dias +
+              '<button type="button" class="secondary ln-btn-chico" data-fac-copiar="' + i + '">' + icono('copy') + ' Copiar solicitud</button></div>' +
+          '</article>';
+        }).join('');
+      }
+
+      // ---------- El calendario ----------
+      function textoCelda(c, clase) {
+        const e = estadoVisible(c);
+        if (e === 'na') return '<span class="ln-fac-guion">—</span>';
+        if (e === 'proximo') return icono('calendar') + '<span>' + esc(fechaCorta(c.corte)) + '</span>';
+        if (e === 'cargado') return icono('circle-check') + '<span>' + (clase === 'factura' && c.esperadas > 1 ? miles(c.estan) + '/' + miles(c.esperadas) : 'Listo') + '</span>';
+        if (e === 'incompleto') return icono('circle-dashed') + '<span>' + miles(c.estan) + '/' + miles(c.esperadas) + '</span>';
+        return icono(ESTADOS[e].icono) + '<span>' + esc(ESTADOS[e].nombre) + '</span>';
+      }
+
+      function pintarCalendario() {
+        const caja = $('#ln-fac-rejilla', raiz);
+        caja.removeAttribute('data-carga');
+        const mesActual = datos.hoy.slice(0, 7);
+        let html = '<table class="ln-fac-tabla"><thead><tr><th class="ln-fac-doc" scope="col">Documento</th>' +
+          datos.meses.map((m) => '<th scope="col" class="ln-fac-mes' + (m.mes === mesActual ? ' actual' : '') + '">' +
+            esc(m.etiqueta.split(' ')[0]) + '<small>' + esc(m.etiqueta.split(' ')[1]) + '</small></th>').join('') + '</tr></thead><tbody>';
+        datos.grupos.forEach((g) => {
+          html += '<tr class="ln-fac-grupo"><th colspan="' + (datos.meses.length + 1) + '" scope="rowgroup"><div class="ln-fac-grupo-fila">' +
+            chipCompania(g.compania) + '<strong>' + esc(g.razonCorta + (g.sinAdendum ? ' · SIM básicos' : '')) + '</strong>' +
+            '<span class="ln-fac-suave">' + esc(g.razon) + ' · corte el día ' + g.diaCorte + ' · ' + plural(g.cuentas.length, 'cuenta', 'cuentas') + '</span></div></th></tr>';
+          datos.filas.forEach((f, i) => {
+            if (f.grupo !== g.clave) return;
+            html += '<tr><th class="ln-fac-doc" scope="row">' + icono(f.clase === 'adendum' ? 'file-spreadsheet' : 'receipt') + esc(nombreDoc(g, f.clase)) + '</th>' +
+              f.celdas.map((c, j) => {
+                const e = estadoVisible(c);
+                const titulo = ESTADOS[e].nombre + ' · corte ' + fechaLarga(c.corte) + (c.dias !== undefined && e !== 'cargado' ? ' · hace ' + plural(c.dias, 'día', 'días') : '');
+                return '<td class="' + (c.mes === mesActual ? 'actual' : '') + '">' + (e === 'na' ? '<span class="ln-fac-celda ln-fac-e-na" title="Antes de que se cargara">' + textoCelda(c, f.clase) + '</span>'
+                  : '<button type="button" class="ln-fac-celda ln-fac-e-' + e + (c.cuadre ? ' cuadre' : '') + '" data-fac-celda="' + i + ':' + j + '" title="' + esc(titulo) + '">' + textoCelda(c, f.clase) + '</button>') + '</td>';
+              }).join('') + '</tr>';
+          });
+        });
+        caja.innerHTML = html + '</tbody></table>';
+        // El mes en curso a la derecha, a la vista
+        caja.scrollLeft = caja.scrollWidth;
+        $('#ln-fac-leyenda', raiz).innerHTML = ['cargado', 'incompleto', 'camino', 'falta', 'proximo'].map((e) =>
+          '<span class="ln-fac-leyenda-item"><span class="ln-fac-celda ln-fac-e-' + e + ' muestra">' + icono(ESTADOS[e].icono) + '</span>' + esc(ESTADOS[e].nombre) + '</span>').join('') +
+          '<span class="ln-fac-leyenda-item"><span class="ln-fac-celda ln-fac-e-cargado cuadre muestra">' + icono('circle-check') + '</span>Del cuadre (reconstruido, sin la factura)</span>';
+      }
+
+      // ---------- El detalle de una celda (panel lateral) ----------
+      function abrirCelda(fi, ci) {
+        const f = datos.filas[fi];
+        const c = f && f.celdas[ci];
+        if (!c) return;
+        const g = grupoDe(f.grupo);
+        const e = estadoVisible(c);
+        const panel = abrirPanelLateral(nombreDoc(g, f.clase) + ' · ' + nombreGrupo(g), 'Corte ' + fechaLarga(c.corte) + ' · periodo ' + periodo(c));
+        let html = '<div class="ln-fac-det-estado ln-fac-e-' + e + '">' + icono(ESTADOS[e].icono) + '<div><strong>' + esc(ESTADOS[e].nombre) + '</strong>' +
+          (e === 'falta' || (e === 'incompleto' && !c.enCamino) ? '<span>Ya debió llegar: el corte fue hace ' + esc(plural(c.dias, 'día', 'días')) + '.</span>'
+            : e === 'camino' || e === 'incompleto' ? '<span>Suele tardar hasta ' + esc(plural(g.gracia, 'día', 'días')) + ' después del corte (van ' + miles(c.dias) + ').</span>'
+              : e === 'proximo' ? '<span>El corte todavía no llega.</span>'
+                : c.cuadre ? '<span>Reconstruido del reporte de Líneas (cuadre del 29-oct): no es la factura del proveedor.</span>' : '') + '</div></div>';
+        if (f.clase === 'factura') {
+          html += '<ul class="ln-fac-det-cuentas">' + (c.cuentas || []).map((d) => '<li class="' + (d.esta ? 'esta' : 'falta') + '">' +
+            icono(d.esta ? 'circle-check' : 'circle-x') + '<div><div class="ln-fac-det-cuenta">Cuenta ' + esc(d.cuenta) + '</div>' +
+            (d.esta ? '<div class="ln-fac-suave">' + esc(plural(d.renglones, 'renglón', 'renglones')) + (d.total !== undefined ? ' · ' + esc(dinero(d.total)) : '') +
+              (d.carga ? ' · cargada el ' + esc(fechaLarga(d.carga)) : '') + '</div>' + (d.archivo ? '<div class="ln-fac-det-archivo">' + esc(d.archivo) + '</div>' : '')
+              : '<div class="ln-fac-suave">No está en el sistema</div>') + '</div></li>').join('') + '</ul>';
+          if (c.estan && c.total !== undefined) html += '<p class="ln-fac-det-total">Total del periodo: <strong>' + esc(dinero(c.total)) + '</strong> · ' + esc(plural(c.renglones, 'renglón', 'renglones')) + '</p>';
+        } else if (c.archivo) {
+          html += '<ul class="ln-fac-det-cuentas"><li class="esta">' + icono('file-spreadsheet') + '<div><div class="ln-fac-det-cuenta">' + esc(c.archivo) + '</div>' +
+            '<div class="ln-fac-suave">Del ' + esc(fechaLarga(c.fecha)) + ' · ' + esc(plural(c.lineas, 'línea', 'líneas')) + (c.carga ? ' · cargado el ' + esc(fechaLarga(c.carga)) : '') + '</div></div></li></ul>';
+        }
+        const p = datos.pendientes.filter((x) => x.grupo === f.grupo && x.clase === f.clase && x.mes === c.mes)[0];
+        if (p) html += '<div class="ln-fac-det-acciones"><button type="button" class="primary" data-fac-det-copiar>' + icono('copy') + ' Copiar solicitud al proveedor</button>' +
+          '<p class="ln-fac-suave">' + esc(textoSolicitud(p)) + '</p></div>';
+        panel.cuerpo.innerHTML = html;
+        const boton = panel.cuerpo.querySelector('[data-fac-det-copiar]');
+        if (boton) boton.addEventListener('click', () => copiarSolicitud(p));
+        refreshIcons();
+      }
+
+      // ---------- Eventos ----------
+      function elegirFiltro(id) {
+        filtro = id;
+        pintarKpis();
+        pintarFiltros();
+        pintarPendientes();
+        refreshIcons();
+      }
+      raiz.addEventListener('click', (ev) => {
+        if (!datos) return;
+        const copiar = ev.target.closest('[data-fac-copiar]');
+        if (copiar) { ev.stopPropagation(); copiarSolicitud(datos.pendientes[Number(copiar.dataset.facCopiar)]); return; }
+        const f = ev.target.closest('[data-fac-filtro]');
+        // Un número ya elegido lo quita (vuelve a Todo)
+        if (f) { elegirFiltro(f.classList.contains('stat-tile-activo') ? 'todo' : f.dataset.facFiltro); return; }
+        const celda = ev.target.closest('[data-fac-celda]');
+        if (celda) { const [fi, ci] = celda.dataset.facCelda.split(':').map(Number); abrirCelda(fi, ci); return; }
+        const pend = ev.target.closest('[data-fac-pend]');
+        if (pend) abrirPendiente(datos.pendientes[Number(pend.dataset.facPend)]);
+      });
+      raiz.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        const el = ev.target.closest('[data-fac-pend], .stat-tile[data-fac-filtro]');
+        if (!el || ev.target.closest('button')) return;
+        ev.preventDefault();
+        el.click();
+      });
+      function abrirPendiente(p) {
+        if (!p) return;
+        const fi = datos.filas.findIndex((f) => f.grupo === p.grupo && f.clase === p.clase);
+        const ci = fi < 0 ? -1 : datos.filas[fi].celdas.findIndex((c) => c.mes === p.mes);
+        if (ci >= 0) abrirCelda(fi, ci);
+      }
+
+      function cargar() {
+        const turno = ++solicitud;
+        const boton = $('#ln-fac-actualizar', raiz);
+        boton.disabled = true;
+        return llamar('apiLineasFacturasEstado').then((r) => {
+          if (!vigente() || turno !== solicitud) return;
+          datos = r;
+          // Lo pendiente lleva su estado visible (para la lista) igual que la celda
+          pintarHoy();
+          pintarKpis();
+          pintarFiltros();
+          pintarPendientes();
+          pintarCalendario();
+          refreshIcons();
+        }).catch((e) => {
+          if (!vigente() || turno !== solicitud) return;
+          const caja = $('#ln-fac-hoy', raiz);
+          caja.removeAttribute('data-carga');
+          caja.className = 'ln-fac-hoy ln-fac-hoy-falta';
+          caja.innerHTML = icono('triangle-alert') + '<div>No se pudo revisar: ' + esc(mensajeError(e)) + '</div>';
+          ['#ln-fac-kpis', '#ln-fac-pendientes', '#ln-fac-rejilla'].forEach((s) => { const el = $(s, raiz); el.removeAttribute('data-carga'); el.innerHTML = ''; });
+        }).finally(() => { if (vigente()) boton.disabled = false; });
+      }
+
+      $('#ln-fac-actualizar', raiz).addEventListener('click', cargar);
+      refreshIcons();
+      cargar();
+    }
+
+    Object.assign(Lineas, { initFacturas: initFacturas });
+  })();
+</script>

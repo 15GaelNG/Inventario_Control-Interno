@@ -76,7 +76,10 @@ const nodosReales = () => catalogoReal().nodos();
 function construir() {
   let pagina = resolver('html/Index');
   const falsos = 'window.__GRUPOS = ' + JSON.stringify(gruposReales()) + ';\n' +
-    'window.__NODOS = ' + JSON.stringify(nodosReales()) + ';\n' + fs.readFileSync(path.join(__dirname, 'datos-falsos.js'), 'utf8');
+    'window.__NODOS = ' + JSON.stringify(nodosReales()) + ';\n' +
+    // El cálculo real de «Facturas y adendums» (LineasCargas.armar_ es puro): su escena le pasa datos de mentira
+    'window.__LineasCargas = (function () {\n' + fs.readFileSync(path.join(RAIZ, 'services', 'lineas', 'LineasCargas.gs'), 'utf8') +
+    '\nreturn LineasCargas;\n})();\n' + fs.readFileSync(path.join(__dirname, 'datos-falsos.js'), 'utf8');
   // El servidor falso va ANTES que todo: api.html usa google.script.run al cargar
   pagina = pagina.replace(/<head>/i, '<head>\n<meta name="viewport" content="' + viewportDelServidor() + '">' +
     '\n<script>\n' + falsos + '\n</script>');
