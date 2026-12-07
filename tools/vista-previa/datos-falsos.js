@@ -900,6 +900,17 @@
       else menu.classList.remove('collapsed');
       await esperar(700);
     },
+    // El interruptor de las luces del menú, después de un clic (Aleatorias → En cascada)
+    'navidad-interruptor': async () => {
+      localStorage.removeItem('nv-preferencias');
+      temporada(null, 'navidad'); await abrir('vehiculos');
+      const menu = document.getElementById('sidebar');
+      if (Pantalla.esAngosta()) (await hasta('.shell-menu-btn')).click();
+      else menu.classList.remove('collapsed');
+      await esperar(600);
+      (await hasta('.nv-interruptor')).click();
+      await esperar(500);
+    },
     'navidad-panel': async () => { temporada('USUARIO', 'navidad'); await abrir('dashboard'); (await hasta('.ap-boton')).click(); await hasta('#ap-temporada:not([hidden]) .nv-segmento'); await esperar(400); },
     'navidad-panel-admin': async () => { temporada(null, 'navidad'); await abrir('dashboard'); (await hasta('.ap-boton')).click(); (await hasta('[data-tp-elegir]')).scrollIntoView(); await esperar(400); },
     // Mi perfil (el usuario al pie del menú) y el menú abierto con el usuario abajo

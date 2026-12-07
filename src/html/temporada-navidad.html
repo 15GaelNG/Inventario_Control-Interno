@@ -12,8 +12,8 @@
                  que se mecen con el mouse
        carga     tira de luces, nieve y un arbolito que titila
        barra     tira de foquitos bajo la barra, se mecen con el mouse
-       menú      cielo de invierno y una guía de luces en la orilla: se encienden de arriba hasta
-                 donde estás (o hasta la opción bajo el mouse); una estrella en lo activo
+       menú      cielo de invierno y una tira de luces en la orilla con su interruptor (arriba del
+                 usuario): cada clic cambia el patrón, de lo aleatorio a apagadas; estrella en lo activo
        avatar    gorro navideño
        Inicio    franja con luces, nieve, cuenta regresiva y "Nuestro árbol" de buenos deseos
        contenido nieve ligera de vez en cuando
@@ -74,7 +74,7 @@
   body[data-temporada="navidad"] #view-container { padding-top: 40px; }
   .nv-barra-luces { position: absolute; left: 0; right: 0; top: calc(100% - 3px); height: 32px; z-index: 5; }
 
-  /* ---------- Menú: cielo de invierno y la guía de luces ---------- */
+  /* ---------- Menú: cielo de invierno, la tira de luces y su interruptor ---------- */
   body[data-temporada="navidad"] #sidebar {
     background:
       var(--nv-cielo-menu) left top / 308px auto repeat-y,
@@ -82,14 +82,54 @@
       radial-gradient(90% 30% at 80% 0%, rgba(82, 189, 255, .14), transparent 70%),
       linear-gradient(180deg, #07122a 0%, #0b1b38 28%, #0f2747 58%, #12304f 84%, #173852 100%);
   }
+  /* La tira de la orilla del menú llega hasta su interruptor (arriba del usuario; el script pone
+     dónde termina). Tiene su propio patrón, el que elige el interruptor: lo de las demás luces
+     (Apariencia → Luces) no le aplica. Con #sidebar gana a esas reglas sin !important. */
   .nv-menu-luces { position: absolute; top: 0; bottom: 0; right: 0; width: 24px; z-index: 1; pointer-events: none; overflow: hidden; }
   .nv-menu-luces svg { display: block; }
-  .nv-menu-luces .nv-foco > .nv-halo, .nv-menu-luces .nv-foco > .nv-luz { transition: opacity .35s ease; }
-  .nv-menu-luces .nv-foco.nv-apagado > .nv-halo { animation: none; opacity: 0; }
-  .nv-menu-luces .nv-foco.nv-apagado > .nv-luz { animation: none; opacity: .14; }
-  .nv-menu-luces .nv-foco { transition: opacity .35s ease; }
-  .nv-menu-luces .nv-foco.nv-apagado { opacity: .55; }
-  .nv-menu-luces .nv-foco.nv-apagado > .nv-vidrio { filter: saturate(.3) brightness(.75); }
+  #sidebar .nv-menu-luces .nv-foco { transition: opacity .3s ease; }
+  #sidebar .nv-menu-luces .nv-foco > .nv-halo, #sidebar .nv-menu-luces .nv-foco > .nv-luz { animation: none; transition: opacity .3s ease; }
+  #sidebar .nv-menu-luces[data-patron="titilar"] .nv-foco > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="titilar"] .nv-foco > .nv-luz { animation: nvTitilar var(--d, 3s) ease-in-out var(--r, 0s) infinite; }
+  /* En cascada: baja de foco en foco */
+  #sidebar .nv-menu-luces[data-patron="ola"] .nv-foco > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="ola"] .nv-foco > .nv-luz { animation: nvOla 2.4s ease-in-out calc(var(--n, 0) * .14s - 60s) infinite; }
+  /* Alternadas: los pares y los nones se turnan */
+  #sidebar .nv-menu-luces[data-patron="alterna"] .nv-foco > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="alterna"] .nv-foco > .nv-luz { animation: nvAlterna 1.6s steps(1) infinite; }
+  #sidebar .nv-menu-luces[data-patron="alterna"] g.nv-foco:nth-of-type(2n) > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="alterna"] g.nv-foco:nth-of-type(2n) > .nv-luz { animation-delay: -.8s; }
+  @keyframes nvAlterna { 0% { opacity: 1; } 50% { opacity: .14; } }
+  /* Apagado: un foco suelto (Aleatorias) o todos (Apagadas) */
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado > .nv-halo, #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco > .nv-halo { opacity: 0; }
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado > .nv-luz, #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco > .nv-luz { opacity: .14; }
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado, #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco { opacity: .55; }
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado > .nv-vidrio,
+  #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco > .nv-vidrio { filter: saturate(.3) brightness(.75); }
+
+  /* El interruptor: una cajita con su palanca y un LED, donde se enchufa el cable */
+  .nv-interruptor {
+    position: absolute; right: 3px; z-index: 2; width: 18px; height: 26px; padding: 0; border: 0; border-radius: var(--radio-xs);
+    background: transparent; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
+  }
+  .nv-interruptor svg { display: block; width: 100%; height: 100%; }
+  .nv-interruptor:hover { filter: drop-shadow(0 0 5px rgba(255, 214, 120, .55)) drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+  .nv-interruptor:focus-visible { outline: 2px solid var(--nv-oro); outline-offset: 2px; }
+  .nv-palanca { transition: transform .2s ease; }
+  .nv-interruptor[data-encendido="no"] .nv-palanca { transform: translateY(5px); }
+  .nv-interruptor.nv-presionado .nv-palanca-cara { animation: nvPresion .28s ease; }
+  @keyframes nvPresion { 40% { transform: scaleY(.6); } }
+  .nv-palanca-cara { transform-box: fill-box; transform-origin: center; }
+  .nv-led { transition: fill .2s ease; }
+  .nv-interruptor[data-encendido="si"] .nv-led { fill: #45e08f; filter: drop-shadow(0 0 2px #45e08f); }
+  .nv-interruptor[data-encendido="no"] .nv-led { fill: #7d1522; }
+  /* El nombre del patrón, en un globito a la izquierda por un momento */
+  .nv-interruptor-aviso {
+    position: absolute; right: 26px; z-index: 3; padding: 4px 9px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+    background: rgba(6, 16, 36, .94); border: 1px solid rgba(226, 194, 122, .55); color: var(--nv-champan);
+    font-size: var(--texto-xs); font-weight: 600; opacity: 0; transform: translateX(6px); transition: opacity .2s ease, transform .2s ease;
+  }
+  .nv-interruptor-aviso.nv-visible { opacity: 1; transform: none; }
   .nv-menu-nieve { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; --caida: 100vh; }
   /* Una estrella en lo activo */
   body[data-temporada="navidad"] .nav-item.active,
@@ -450,6 +490,8 @@
     .nv-estrella { opacity: .6; }
     .nv-esfera.nv-nueva .nv-esfera-cuerpo { animation: none; }
     .nv-banner-arbol, .nv-color { transition: none; }
+    .nv-palanca, .nv-interruptor-aviso { transition: none; }
+    .nv-interruptor.nv-presionado .nv-palanca-cara { animation: none; }
     body[data-temporada="navidad"] .nav-item.active::after,
     body[data-temporada="navidad"] .nav-subitem.active::after { animation: none; }
   }
@@ -483,7 +525,8 @@
     // ---------- Lo que elige cada quien (en su navegador) ----------
 
     const LLAVE_PREF = 'nv-preferencias';
-    const PREF_BASE = { mostrar: true, luces: 'titilar', colores: 'colores', nieve: 2, velocidad: 2, destellos: true };
+    const PREF_BASE = { mostrar: true, luces: 'titilar', colores: 'colores', nieve: 2, velocidad: 2, destellos: true, menuLuces: 'aleatorio' };
+    let ponerPatronMenu = null;   // la del menú decorado (el interruptor o Restablecer cambian su patrón)
     // Nieve sobre el contenido: cuántos copos a la vez como máximo y cada cuánto cae uno (ms); en el login, cuántos hay
     const NIEVES = [
       { nombre: 'Nada', max: 0, login: 0 },
@@ -520,6 +563,7 @@
       raiz.dataset.nvLuces = LUCES.some((l) => l.id === pref.luces) ? pref.luces : PREF_BASE.luces;
       raiz.dataset.nvColores = pref.colores === 'calidas' ? 'calidas' : 'colores';
       raiz.dataset.nvNieve = String(pref.nieve);
+      if (ponerPatronMenu) ponerPatronMenu(pref.menuLuces);
     }
     aplicarPref();
 
@@ -1015,84 +1059,122 @@
       p.animate(cuadros, { duration: azar(11000, 17000) * f, easing: 'linear', fill: 'forwards' }).onfinish = () => p.remove();
     }
 
-    // ---------- Menú: la guía de luces ----------
+    // ---------- Menú: la tira de luces y su interruptor ----------
+
+    // Los patrones de las luces del menú, en el orden en que los recorre el interruptor
+    const PATRONES_MENU = [
+      { id: 'aleatorio', nombre: 'Aleatorias' }, { id: 'ola', nombre: 'En cascada' }, { id: 'alterna', nombre: 'Alternadas' },
+      { id: 'titilar', nombre: 'Titilan' }, { id: 'fijas', nombre: 'Fijas' }, { id: 'apagadas', nombre: 'Apagadas' },
+    ];
+    const patronMenu = () => PATRONES_MENU.find((p) => p.id === pref.menuLuces) || PATRONES_MENU[0];
+
+    /** El interruptor: caja, ranura, palanca (arriba encendido, abajo apagado) y un LED */
+    function htmlInterruptor() {
+      return '<svg viewBox="0 0 18 26" aria-hidden="true"><defs><linearGradient id="nvi-oro" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#a8852f"/><stop offset=".5" stop-color="#f3dc9a"/><stop offset="1" stop-color="#a8852f"/></linearGradient></defs>' +
+        '<rect x="1" y="1" width="16" height="24" rx="3" fill="#10241a" stroke="#c9a957" stroke-width=".8"/>' +
+        '<circle cx="9" cy="3.6" r=".8" fill="#c9a957"/>' +
+        '<rect x="5" y="6.5" width="8" height="12" rx="2" fill="#06110b"/>' +
+        '<g class="nv-palanca"><rect class="nv-palanca-cara" x="5.9" y="7.3" width="6.2" height="5.6" rx="1.4" fill="url(#nvi-oro)"/></g>' +
+        '<circle class="nv-led" cx="9" cy="21.6" r="1.4" fill="#45e08f"/></svg>';
+    }
 
     /**
-     * Una tira de luces que baja por la orilla derecha del menú. Se encienden desde arriba hasta la
-     * opción bajo el mouse (o, sin mouse, hasta donde estás), en cascada; las de abajo quedan con el
-     * vidrio apagado. Se rehace si el menú cambia de alto; sigue al menú cuando se vuelve a pintar.
+     * Una tira de luces que baja por la orilla derecha del menú, desde arriba hasta su interruptor
+     * (justo arriba del usuario). Cada clic al interruptor pasa al siguiente patrón (PATRONES_MENU);
+     * lo de siempre es "Aleatorias": focos sueltos que se apagan y se prenden al azar. Se rehace si
+     * el menú cambia de alto.
      */
     function decorarMenu(menu) {
-      menu.insertAdjacentHTML('afterbegin', nieve(12, 'nv-menu-nieve nv-deco') + '<div class="nv-menu-luces nv-deco" aria-hidden="true"></div>');
+      menu.insertAdjacentHTML('afterbegin', nieve(12, 'nv-menu-nieve nv-deco') +
+        '<div class="nv-menu-luces nv-deco" aria-hidden="true"></div>' +
+        `<button type="button" class="nv-interruptor nv-deco">${htmlInterruptor()}</button>` +
+        '<span class="nv-interruptor-aviso nv-deco" aria-live="polite"></span>');
       const capa = menu.querySelector('.nv-menu-luces');
-      let focos = [], objetivo = null, hecho = 0, relojes = [];
+      const boton = menu.querySelector('.nv-interruptor');
+      const aviso = menu.querySelector('.nv-interruptor-aviso');
+      let focos = [], hecho = '', relojAzar = null, relojAviso = null;
+
+      /** Dónde termina la tira: arriba del usuario, con el interruptor abajo */
+      function acomodar() {
+        const pie = menu.querySelector('.sidebar-usuario');
+        const abajo = pie ? Math.max(0, menu.getBoundingClientRect().bottom - pie.getBoundingClientRect().top) : 0;
+        capa.style.bottom = (abajo + 28) + 'px';
+        boton.style.bottom = (abajo + 4) + 'px';
+        aviso.style.bottom = (abajo + 8) + 'px';
+      }
 
       function armar() {
+        if (!capa.isConnected) { vigia.disconnect(); return; }
+        acomodar();
         const alto = capa.clientHeight;
-        if (!alto || alto === hecho) return;
-        hecho = alto;
-        const xDe = (y) => 15 + 3.5 * Math.sin(y / 38);
+        if (!alto || hecho === String(alto)) return;
+        hecho = String(alto);
+        // El cable serpentea y al final llega derecho al interruptor (su centro está a 12 px)
+        const xDe = (y) => {
+          const x = 15 + 3.5 * Math.sin(y / 38);
+          const t = Math.max(0, Math.min(1, (y - (alto - 30)) / 30));
+          return x + (12 - x) * t;
+        };
         let cable = 'M' + f1(xDe(0)) + ' 0';
-        for (let y = 6; y <= alto; y += 6) cable += 'L' + f1(xDe(y)) + ' ' + y;
+        for (let y = 6; y < alto; y += 6) cable += 'L' + f1(xDe(y)) + ' ' + y;
+        cable += 'L12 ' + alto;
         let cuerpo = '';
-        const ys = [];
-        for (let y = 20, i = 0; y < alto - 10; y += 30, i++) {
-          ys.push(y);
+        for (let y = 20, i = 0; y < alto - 24; y += 30, i++) {
           const giro = (i % 2 ? 52 : -18) + (((i * 37) % 9) - 4) * 2;
           cuerpo += foco('nvm', i, i % 5, `translate(${f1(xDe(y))} ${y}) rotate(${giro}) scale(.85)`);
         }
         capa.innerHTML = `<svg width="24" height="${alto}" viewBox="0 0 24 ${alto}"><defs>${defsFocos('nvm')}</defs>` +
           `<path class="nv-cable" d="${cable}" style="stroke:#6f9a80"/>${cuerpo}</svg>`;
-        focos = [...capa.querySelectorAll('.nv-foco')].map((g, i) => ({ g, y: ys[i] }));
-        iluminar(false);
+        focos = [...capa.querySelectorAll('.nv-foco')];
       }
 
-      const visible = (el) => !!el && el.getBoundingClientRect().height > 0;
-      /** Hasta dónde se encienden: la opción bajo el mouse o, si no hay, donde estás */
-      function destino() {
-        if (objetivo && objetivo.isConnected && visible(objetivo)) return objetivo;
-        const sub = menu.querySelector('.nav-subitem.active');
-        if (sub && visible(sub)) return sub;
-        if (sub) { const g = sub.closest('.nav-group'); if (g && visible(g)) return g.querySelector('.nav-group-header'); }
-        return menu.querySelector('.nav-item.active');
+      /** Aleatorias: de vez en cuando uno a tres focos cambian; casi siempre hay más prendidos que apagados */
+      function alAzar() {
+        relojAzar = null;
+        if (!capa.isConnected || capa.dataset.patron !== 'aleatorio') return;
+        relojAzar = setTimeout(alAzar, azar(180, 520));
+        if (document.hidden || quieto() || !focos.length) return;
+        const apagados = focos.filter((g) => g.classList.contains('nv-apagado')).length;
+        for (let k = 1 + Math.floor(Math.random() * 3); k > 0; k--) {
+          const g = focos[Math.floor(Math.random() * focos.length)];
+          if (g.classList.contains('nv-apagado')) g.classList.remove('nv-apagado');
+          else if (apagados < focos.length * .4) g.classList.add('nv-apagado');
+        }
       }
 
-      function iluminar(cascada) {
-        relojes.forEach(clearTimeout);
-        relojes = [];
-        const meta = destino();
-        const r = capa.getBoundingClientRect();
-        const tope = meta ? meta.getBoundingClientRect().top + meta.getBoundingClientRect().height / 2 - r.top + 16 : -Infinity;
-        let orden = 0;
-        focos.forEach((f) => {
-          const enciende = f.y <= tope;
-          if (enciende && f.g.classList.contains('nv-apagado') && cascada && !quieto()) {
-            relojes.push(setTimeout(() => f.g.classList.remove('nv-apagado'), orden++ * 55));
-          } else {
-            f.g.classList.toggle('nv-apagado', !enciende);
-          }
-        });
+      function ponerPatron(id) {
+        const p = PATRONES_MENU.find((x) => x.id === id) || PATRONES_MENU[0];
+        clearTimeout(relojAzar);
+        relojAzar = null;
+        focos.forEach((g) => g.classList.remove('nv-apagado'));
+        capa.dataset.patron = p.id;
+        boton.dataset.encendido = p.id === 'apagadas' ? 'no' : 'si';
+        const siguiente = PATRONES_MENU[(PATRONES_MENU.indexOf(p) + 1) % PATRONES_MENU.length];
+        boton.title = `Luces: ${p.nombre}. Clic: ${siguiente.nombre.toLowerCase()}`;
+        boton.setAttribute('aria-label', `Cambiar el patrón de las luces del menú (ahora: ${p.nombre})`);
+        if (p.id === 'aleatorio') alAzar();
       }
+      ponerPatronMenu = ponerPatron;
+
+      boton.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const actual = patronMenu();
+        const siguiente = PATRONES_MENU[(PATRONES_MENU.indexOf(actual) + 1) % PATRONES_MENU.length];
+        cambiarPref({ menuLuces: siguiente.id });   // aplicarPref la pone en el menú
+        boton.classList.remove('nv-presionado');
+        void boton.offsetWidth;   // para que la animación vuelva a empezar
+        boton.classList.add('nv-presionado');
+        aviso.textContent = 'Luces: ' + siguiente.nombre;
+        aviso.classList.add('nv-visible');
+        clearTimeout(relojAviso);
+        relojAviso = setTimeout(() => aviso.classList.remove('nv-visible'), 1600);
+      });
 
       const vigia = new ResizeObserver(armar);
-      vigia.observe(capa);
-      // Lo activo cambia (otra vista) o la lista se vuelve a pintar: se vuelve a medir
-      let pendienteLuz = false;
-      const cambios = new MutationObserver((registros) => {
-        if (!capa.isConnected) { vigia.disconnect(); cambios.disconnect(); return; }
-        if (pendienteLuz || registros.every((r) => r.target.closest && r.target.closest('.nv-menu-luces, .nv-menu-nieve'))) return;
-        pendienteLuz = true;
-        requestAnimationFrame(() => { pendienteLuz = false; iluminar(true); });
-      });
-      cambios.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-      menu.addEventListener('scroll', () => iluminar(false), { capture: true, passive: true });
-      menu.addEventListener('transitionend', (ev) => { if (ev.propertyName === 'max-height') iluminar(false); });
-      menu.addEventListener('mouseover', (ev) => {
-        const opcion = ev.target.closest('.nav-item, .nav-subitem, .nav-group-header');
-        if (opcion && opcion !== objetivo) { objetivo = opcion; iluminar(true); }
-      });
-      menu.addEventListener('mouseleave', () => { objetivo = null; iluminar(true); });
+      vigia.observe(menu);
       armar();
+      ponerPatron(patronMenu().id);
     }
 
     // ---------- Franja del Inicio ----------
