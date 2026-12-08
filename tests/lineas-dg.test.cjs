@@ -12,8 +12,10 @@ const LineasUtil = new Function('LineasDatos', 'LineasArchivos', read('src/servi
   { normCol: (c) => String(c).toUpperCase().trim() }, {});
 const DG = new Function('LineasUtil', read('src/services/lineas/LineasDG.gs') + '; return LineasDG;')(LineasUtil);
 
-test('DG: las 12 líneas y los NUCO 11001 a 11011, por número o por NUCO', () => {
-  assert.equal(DG.NUMEROS.length, 12);
+test('DG: las 11 líneas y los NUCO 11001 a 11011, por número o por NUCO', () => {
+  assert.equal(DG.NUMEROS.length, 11);
+  // 8-dic: pasa a un director de otro departamento y deja de estar oculta
+  assert.ok(!DG.esRegistro(null, { numero: '4461280094' }));
   assert.deepEqual([DG.NUCOS[0], DG.NUCOS[10]], ['11001', '11011']);
   assert.ok(DG.esRegistro(null, { numero: '442 279 8678' }));
   assert.ok(DG.esRegistro({ nuco: '11005' }, null));

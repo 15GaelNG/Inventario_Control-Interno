@@ -1,18 +1,20 @@
 /**
  * LineasDG.gs
- * Dirección General (pendiente 8.16; usuario, 21-oct, después de preguntar a Líneas, L28): sus 12 líneas y sus equipos,
+ * Dirección General (pendiente 8.16; usuario, 21-oct, después de preguntar a Líneas, L28): sus líneas (11 desde el 8-dic) y sus equipos,
  * los NUCO 11001 a 11011, en una lista fija (decisión del usuario: una línea nueva de DG se agrega aquí). Llevan la
  * etiqueta DG (el índice la pone en lugar del responsable). Su asignación vigente queda con todo el responsable en blanco
  * salvo AREA = DIRECCION GENERAL (usuario, 22-oct; tools/lineas-datos/limpiar-dg.js), y en las tablas del índice, que no
  * tienen columna de área, la columna departamento dice DIRECCION GENERAL (conArea). Solo ADMIN ve su información y la
  * modifica (usuario, 22-oct: ADMIN sí; los registros con área DIRECCION GENERAL fuera de la lista, no son DG):
+ * Una línea que deja de ser de DG se quita de NUMEROS (8-dic: 4461280094 pasa a un director de otro departamento; Líneas le
+ * hace su Responsiva después de desplegar, porque mientras esté en la lista solo ADMIN la modifica).
  *   - Leer: los demás ven el registro con DG, su estatus y el área DIRECCION GENERAL (TelefoniaService: índice, ficha,
  *     Exportar; LineasResguardos: el panel de Pau); su historial, documentos, fotos, PDF y facturas, no.
  *   - Escribir: LineasRepo.guardarCambiosRegistro y las capturas (LineasCaptura) lo rechazan si no es ADMIN
  *     (usuario.esAdmin, de TelefoniaService.usuarioOperacion_).
  */
 const LineasDG = (function () {
-  const NUMEROS = ['4422798678', '4461399325', '4425929924', '4461280094', '4426011345', '4421819985', '4427900644', '4423648163',
+  const NUMEROS = ['4422798678', '4461399325', '4425929924', '4426011345', '4421819985', '4427900644', '4423648163',
     '4461334902', '4428242672', '4461396972', '4428242693'];
   const NUCOS = ['11001', '11002', '11003', '11004', '11005', '11006', '11007', '11008', '11009', '11010', '11011'];
   const AREA = 'DIRECCION GENERAL';
