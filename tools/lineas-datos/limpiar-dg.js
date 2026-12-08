@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * tools/lineas-datos/limpiar-dg.js — pendiente 8.16 (usuario, 21-oct, después de preguntar a Líneas; L28): en las
- * asignaciones vigentes de Dirección General (sus 12 líneas y los NUCO 11001 a 11011: la lista de LineasDG.gs) se limpia
+ * asignaciones vigentes de Dirección General (sus líneas y los NUCO 11001 a 11011: la lista de LineasDG.gs) se limpia
  * todo el responsable (ID PERSONA, NO EMPLEADO, RESPONSABLE, PUESTO, DEPARTAMENTO, SEDE, OFICINA / DESARROLLO, DIRECTOR
  * con su «USO», CUENTA GOOGLE, JEFE DIRECTO y los responsables adicionales) y solo queda AREA = DIRECCION GENERAL
  * (usuario, 22-oct: «solo Área se quedaría como DIRECCION GENERAL, todo lo demás en blanco»). Los estatus y las fechas
