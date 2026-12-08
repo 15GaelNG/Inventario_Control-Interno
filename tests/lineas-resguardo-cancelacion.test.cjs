@@ -1019,3 +1019,53 @@ test('Resguardos, lo de hoy con Dirección General: quien no es ADMIN ve los est
   assert.equal(admin('R1').NUMERO_HOY, '4422798678');
   assert.equal(admin('R2').NUMERO_HOY, '4422798678');
 });
+
+// Lo guardado desde antes del panel (Jorge y Abi, 8-dic): entra ya EN RESGUARDO para que Pau lo entregue a Líneas, y el
+// ÁREA de su última persona queda en blanco. Lo que ya está en el panel o ya se entregó no vuelve a entrar.
+test('carga de lo ya guardado: entra EN RESGUARDO, sin tocar el inventario salvo el área', () => {
+  const bandeja = [
+    { 'ID': 'RSG-1', 'REGISTRO_ID': 'EQU-2', 'NUCO': '0020', 'ESTADO': 'EN RESGUARDO', 'ESTATUS_EQUIPO': 'RESGUARDO' },
+    { 'ID': 'RSG-2', 'REGISTRO_ID': 'EQU-3', 'NUCO': '0030', 'ESTADO': 'ENTREGADO A LINEAS', 'ESTATUS_EQUIPO': 'RESGUARDO' },
+  ];
+  const inventario = [
+    equipo('EQU-1', '0010', 'RESGUARDO', { 'TIPO': 'EQUIPO + SIM', 'NUMERO TELEFONO': '4421087115', 'ID LINEA': 'LIN-1', 'ESTATUS LINEA': 'DISPONIBLE',
+      'COMPAÑIA': 'TELCEL', 'AREA': 'CONTROL INTERNO', 'DEPARTAMENTO': 'DISPONIBLE' }),
+    equipo('EQU-2', '0020', 'RESGUARDO', { 'AREA': 'CONTROL INTERNO' }),   // ya en el panel: solo el área
+    equipo('EQU-3', '0030', 'RESGUARDO'),                                    // ya entregado a Líneas
+    equipo('EQU-4', '0040', 'USO', { 'AREA': 'VENTAS' }),                    // con una persona: no se toca
+    equipo('EQU-5', '0050', 'PARA VENTA'),                                   // otro estatus del almacén: solo se cuenta
+    equipo('EQU-6', '0060', 'RESGUARDO'),
+  ];
+  const t = cargar(inventario, bandeja);
+  const revision = t.R.cargarGuardados(false, usuario);
+  assert.equal(revision.agregados, 2);
+  assert.equal(revision.areas, 2);
+  assert.equal(revision.entregados, 1);
+  assert.deepEqual(revision.otros, { 'PARA VENTA': 1 });
+  assert.equal(t.escritas.agregadas.length + t.escritas.registros.length + t.escritas.movimientos.length, 0, 'revisar no escribe');
+
+  const r = t.R.cargarGuardados(true, usuario);
+  assert.equal(r.agregados, 2);
+  const nuevos = t.escritas.agregadas.map((a) => a.fila);
+  assert.deepEqual(nuevos.map((x) => x.REGISTRO_ID), ['EQU-1', 'EQU-6']);
+  assert.ok(nuevos.every((x) => x.ESTADO === 'EN RESGUARDO' && x.RECIBIO === 'YA ESTABA EN RESGUARDO' && x.RECIBIDO_EN instanceof Date));
+  assert.equal(nuevos[0].NUMERO, '4421087115');
+  assert.equal(nuevos[0].ID_LINEA_AL_MANDAR, 'LIN-1');
+  assert.equal(nuevos[0].ESTATUS_LINEA, 'DISPONIBLE');
+  assert.equal(nuevos[1].NUMERO, '');
+  // El inventario solo cambia el área (EQU-1 y EQU-2), con su movimiento; el estatus sigue RESGUARDO
+  assert.deepEqual(t.escritas.registros, [{ id: 'EQU-1', cambios: { 'AREA': '' } }, { id: 'EQU-2', cambios: { 'AREA': '' } }]);
+  assert.deepEqual(t.escritas.movimientos.map((m) => m.tipo), ['EDICION', 'EDICION']);
+  assert.equal(inventario[0]['ESTATUS EQUIPO'], 'RESGUARDO');
+  assert.equal(inventario[3]['AREA'], 'VENTAS');
+
+  // Otra vez: ya están en el panel y sin área
+  const otra = t.R.cargarGuardados(true, usuario);
+  assert.equal(otra.agregados + otra.areas, 0);
+});
+
+test('Mandar a resguardo deja el área en blanco, como el resto de los datos de la persona', () => {
+  const t = cargar([equipo('EQU-7', '0070', 'RESGUARDO', { 'AREA': 'CONTROL INTERNO' })], []);
+  t.R.mandar(['EQU-7'], { comentario: 'a resguardo', porEquipo: { 'EQU-7': pedido('RESGUARDO') } }, usuario);
+  assert.equal(t.tablas['LINEAS TELEFONICAS'][0]['AREA'], '');
+});
