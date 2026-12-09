@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Deja listo el entorno de desarrollo personal (ver README > Setup).
+  Deja listo el entorno de desarrollo personal (ver README > Primer día).
 
 .DESCRIPTION
   1. Instala fnm + Node LTS si faltan (sin permisos de administrador).
@@ -155,9 +155,9 @@ $scriptIdDev = $null
 if (Test-Path $claspJson) {
   $actual = (Get-Content $claspJson -Raw | ConvertFrom-Json).scriptId
   if ($actual -eq $ScriptIdCompartido) {
-    # Guardarlo aparte (ignorado por git) para publicar desde master más adelante
+    # Guardarlo aparte (ignorado por git): producción se sube con tools/subir/subir.js, no desde aquí
     Move-Item $claspJson (Join-Path $RepoRoot '.clasp.compartido.json') -Force
-    Aviso 'Tu .clasp.json apuntaba al proyecto COMPARTIDO; lo moví a .clasp.compartido.json'
+    Aviso 'Tu .clasp.json apuntaba a PRODUCCIÓN; lo moví a .clasp.compartido.json'
   } elseif ($actual -and $actual -notmatch 'PEGA_AQUI') {
     $scriptIdDev = $actual
     Ok "Ya tienes proyecto DEV: $scriptIdDev"
@@ -180,7 +180,7 @@ if (-not $scriptIdDev) {
   Ok "Proyecto DEV creado: $scriptIdDev"
 }
 
-if ($scriptIdDev -eq $ScriptIdCompartido) { Falla 'Por seguridad: .clasp.json apunta al proyecto compartido. No hago push.' }
+if ($scriptIdDev -eq $ScriptIdCompartido) { Falla 'Por seguridad: .clasp.json apunta a PRODUCCIÓN. No hago push.' }
 
 # ---------------------------------------------------------------------------
 Paso 'Subir código a tu DEV'
@@ -193,12 +193,15 @@ Write-Host @"
 =====================================================================
  Listo. Te falta hacer esto UNA vez en el editor que se acaba de abrir:
 
-  1. En la lista de funciones (arriba) elige  configurarEntornoDev
-     -> Ejecutar -> acepta los permisos.
+  1. Agrega tu scriptId a src/config/Entornos.gs (copia el bloque de otro DEV)
+     o, mientras tanto, en la lista de funciones elige  configurarEntornoDev
+     -> Ejecutar -> acepta los permisos. Todo apunta a la base de PRUEBAS.
   2. Implementar -> Probar implementaciones -> copia la URL que
      termina en /dev. Esa es TU app de pruebas.
 
- Día a día:  npm run push   (sube a tu DEV)
-             git add -A; git commit -m "..."; git push
+  3. Guía completa: README.md y CONTRIBUTING.md
+
+ Día a día:  npm run push   (sube a tu DEV)  ·  npm test
+             una rama por cambio y Pull Request a master
 =====================================================================
 "@ -ForegroundColor Green

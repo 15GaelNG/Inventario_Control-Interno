@@ -1,5 +1,5 @@
 """
-Genera limpiezas-planeadas.xlsx (en la raíz del repo) a partir de datos.py.
+Genera docs/migracion-2026-09/limpiezas-planeadas.xlsx a partir de datos.py.
 
     uv run --no-project --with openpyxl python tools/limpiezas/generar.py
 
@@ -19,7 +19,7 @@ from celda import Celda  # noqa: E402
 from datos import HOJAS  # noqa: E402
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-DESTINO = os.path.join(RAIZ, 'limpiezas-planeadas.xlsx')
+DESTINO = os.path.join(RAIZ, 'docs', 'migracion-2026-09', 'limpiezas-planeadas.xlsx')
 
 COLORES = {
     'amarillo': 'FFF2CC', 'azul': 'DDEBF7', 'verde': 'C6E0B4',

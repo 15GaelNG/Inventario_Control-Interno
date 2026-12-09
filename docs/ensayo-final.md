@@ -5,7 +5,7 @@
 > qué libro apunta el proyecto.
 
 Se lee junto con [ids-asignacion.md](ids-asignacion.md) (los cuatro pipelines) y
-[limpiezas-planeadas.xlsx](../limpiezas-planeadas.xlsx) (lo que NO hace el pipeline).
+[limpiezas-planeadas.xlsx](migracion-2026-09/limpiezas-planeadas.xlsx) (lo que NO hace el pipeline).
 
 ## Antes de empezar: qué NO hace esto
 
@@ -26,7 +26,7 @@ mismo por dentro, y esto lo audita por fuera, leyendo el spreadsheet por API.
 
 ```
 uv run --no-project --with google-api-python-client --with google-auth \
-  python tools/verificar-migracion/verificar.py foto ensayo-antes.json
+  python tools/verificar-migracion/verificar.py foto docs/migracion-2026-09/ensayo-antes.json
 ```
 
 Para el libro bueno: agrega `--libro=<id del libro nuevo>`.
@@ -106,10 +106,10 @@ Aquí es donde se sabe de verdad.
 
 ```
 uv run --no-project --with google-api-python-client --with google-auth \
-  python tools/verificar-migracion/verificar.py foto ensayo-despues.json
+  python tools/verificar-migracion/verificar.py foto docs/migracion-2026-09/ensayo-despues.json
 
 uv run --no-project --with google-api-python-client --with google-auth \
-  python tools/verificar-migracion/verificar.py comparar ensayo-antes.json ensayo-despues.json
+  python tools/verificar-migracion/verificar.py comparar docs/migracion-2026-09/ensayo-antes.json docs/migracion-2026-09/ensayo-despues.json
 ```
 
 Comprueba siete cosas, y **ninguna depende de que el pipeline diga la verdad**:

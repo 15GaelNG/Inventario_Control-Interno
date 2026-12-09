@@ -61,3 +61,14 @@ REPORTE L*NEAS.xlsx
 
 # Documentos en HTML: los PDF reales, datos y firmas que baja tools/pdf/html (datos de personas) y las tipografías
 tools/pdf/.cache/
+
+# Archivos del proveedor que baja tools/lineas-proveedor (facturas con números y montos reales)
+tools/lineas-proveedor/.cache/
+
+# Carpetas y libros sueltos en la raíz con datos reales (cartas del proveedor, exportes de AppSheet, catálogos):
+# se quedan en la máquina de cada quien. Lo que es del repo vive en docs/, assets/ o tools/.
+/*.xlsx
+/*.csv
+/cancelaciones/
+/data/
+/legacy/

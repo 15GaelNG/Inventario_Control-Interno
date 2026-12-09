@@ -409,7 +409,7 @@ por todo el código:
 
 ## El reporte de inconsistencias
 
-`inconsistencias-vehiculos.xlsx`, en la raíz del repo. Es una **foto** de producción
+`migracion-2026-09/inconsistencias-vehiculos.xlsx`. Es una **foto** de producción
 (30/09/2026), no un tablero: para actualizarlo hay que volver a correr el reporte.
 
 | Hoja | Qué trae |

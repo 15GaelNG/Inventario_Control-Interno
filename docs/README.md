@@ -48,12 +48,15 @@ Cinco cosas que no están en el código y que muerden:
    otra mitad del problema: `INSPECCION VEHICULAR` e `INCIDENCIAS` son **bitácoras
    fechadas**, no cachés — su departamento es el del día del evento y corregirlo reescribe
    el pasado. Detalle en [relaciones.md](relaciones.md), inventario celda por celda en
-   `inconsistencias-vehiculos.xlsx`.
+   [`migracion-2026-09/inconsistencias-vehiculos.xlsx`](migracion-2026-09/inconsistencias-vehiculos.xlsx).
 5. **El catálogo `DEPARTAMENTOS` está desactualizado** y no sirve para validar: le faltan
    `OOAM TECNICO` y `OOAM ADMINISTRATIVO`, que son áreas reales de 25 vehículos activos.
    Validar contra él rechaza datos buenos.
 
-## Los Excel de apoyo, en la raíz del repo
+## Los Excel y fotos de la migración (septiembre de 2026)
+
+Viven en [`migracion-2026-09/`](migracion-2026-09/). Son **fotos** de cuando se pusieron los IDs y se limpió
+el libro (29 y 30-sep-2026), no tableros: no se actualizan solos.
 
 | Archivo | Qué trae |
 |---|---|
@@ -62,3 +65,20 @@ Cinco cosas que no están en el código y que muerden:
 | `pestanas-sin-uso.xlsx` | Las pestañas que el código no nombra, con su riesgo |
 | `fechas-de-alta.xlsx` | Qué columna de fecha representa el alta de cada hoja |
 | `inconsistencias-vehiculos.xlsx` | `VEHICULOS` contra las 5 hojas que copian sus datos, y el relleno dentro de `VEHICULOS` mismo |
+| `inconsistencias-vehiculos-dev.xlsx` | Lo mismo, medido en la BD de pruebas |
+| `limpiezas-planeadas.xlsx` | Qué se asumió y qué se iba a limpiar en los datos (lo genera `tools/limpiezas/generar.py`) |
+| `ensayo-antes.json`, `ensayo-despues.json`, `dev-antes.json` | Las fotos del verificador externo antes y después del ensayo ([ensayo-final.md](ensayo-final.md)) |
+
+## El resto, por tema
+
+| Tema | Documentos |
+|---|---|
+| Subir y desplegar | [subir-automatico.md](subir-automatico.md) (la Action, `subir.js`, los dos links de producción) |
+| Código y arquitectura | [homologacion-codigo.md](homologacion-codigo.md) (componentes, `SheetUtils`, `HojaServicio`, las fases), [pdf-motor.md](pdf-motor.md) y [su sesión del 5-nov](pdf-motor-sesion-2026-11-05.md), [modo-oscuro.md](modo-oscuro.md) |
+| Permisos y auditoría | [permisos-arbol.md](permisos-arbol.md), [bitacora.md](bitacora.md) |
+| Personas | [personas-ligas.md](personas-ligas.md), [personas-unificar.md](personas-unificar.md) |
+| Líneas | [lineas-carta-cancelacion.md](lineas-carta-cancelacion.md), [lineas-cancelaciones-descuadre.md](lineas-cancelaciones-descuadre.md) |
+| Expediente por NUCO (Drive) | [nucos-expediente.md](nucos-expediente.md), [nucos-inspecciones.md](nucos-inspecciones.md), [nucos-servicios.md](nucos-servicios.md), [nucos-verificaciones.md](nucos-verificaciones.md), [nucos-verificaciones-app.md](nucos-verificaciones-app.md), [nucos-sensores-app.md](nucos-sensores-app.md), [nucos-fase3-pendiente.md](nucos-fase3-pendiente.md) |
+| Rendimiento y espacio | [responsiva-vehicular-lentitud.md](responsiva-vehicular-lentitud.md), [espacio-y-bases-de-datos.md](espacio-y-bases-de-datos.md) |
+| Migración (septiembre) | [guion-lab.md](guion-lab.md), [ensayo-final.md](ensayo-final.md), [`appsheet/`](appsheet/) |
+| Incidentes | [incidente-2026-10-14-firmas-carpeta-vieja.md](incidente-2026-10-14-firmas-carpeta-vieja.md) |

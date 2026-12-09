@@ -1,0 +1,48 @@
+# Rehace la gráfica de líneas de código y las insignias del README cada vez que algo entra a master
+# (tools/readme/estadisticas.js). Solo lee la historia de git: no toca Apps Script ni las hojas.
+#
+# Si algo cambió, lo sube a master como un commit de github-actions. Un push hecho con el GITHUB_TOKEN no
+# vuelve a disparar workflows, así que no se encicla. Mismas reglas de seguridad que subir.yml: acciones
+# fijas a un commit (SHA) y el token con lo mínimo (aquí escribe, porque sube el commit).
+
+name: Estadísticas del README
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: estadisticas
+  cancel-in-progress: true
+
+jobs:
+  rehacer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # toda la historia: la gráfica la recorre desde el primer commit
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Rehacer gráfica e insignias
+        run: node tools/readme/estadisticas.js HEAD
+
+      - name: Subir si cambió
+        run: |
+          if git diff --quiet -- README.md assets/readme/; then
+            echo "Sin cambios."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md assets/readme/
+          git commit -m "README: estadísticas al día"
+          git pull --rebase origin master
+          git push origin HEAD:master
