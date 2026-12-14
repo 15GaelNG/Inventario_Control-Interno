@@ -120,7 +120,25 @@ const TelefoniaService = (function () {
   /** Índices de equipos y líneas para los listados, con las columnas de la vista del AppSheet (caché 30 min). */
   function indice(token) {
     const sesion = leer_(token);
-    const ix = filtrarIndice_(LineasDG.conArea(LineasRepo.indice()), sesion.alcance); // DG: el área en departamento (8.16)
+    return indiceVisto_(sesion, filtrarIndice_(LineasDG.conArea(LineasRepo.indice()), sesion.alcance)); // DG: el área en departamento (8.16)
+  }
+
+  /**
+   * Gestión de Activos (Modulos.gs: alcance 'todas', 4-dic): el índice de TODAS las áreas, también para un CLIENT
+   * (Capital Humano revisa los activos de toda la empresa). Con el permiso de esa pantalla, no el de Líneas.
+   */
+  function indiceGestionActivos(token) {
+    return indiceVisto_(Permisos.verTodoEn(token, 'gestion-activos'), LineasDG.conArea(LineasRepo.indice()));
+  }
+
+  /** Gestión de Activos: el directorio de Capital Humano (con las bajas recientes), también para un CLIENT */
+  function colaboradoresGestionActivos(token) {
+    Permisos.verTodoEn(token, 'gestion-activos');
+    return LineasRepo.indiceColaboradores();
+  }
+
+  /** El índice como lo ve esta sesión: sin los PIN si no es ADMIN, y DG como la ve quien no es ADMIN (ix ya filtrado) */
+  function indiceVisto_(sesion, ix) {
     let vista = ix.vista || { columnas: [], secretas: [], filas: [] };
     // PIN WHATSAPP / PIN EQUIPO: solo ADMIN (la caché es la misma para todos: se copia antes de ocultar)
     if (!puedeVerSecretos_(sesion)) {
@@ -314,7 +332,7 @@ const TelefoniaService = (function () {
       return {
         id: d._id, origen: d.origen, fecha: d.fecha, calificacion: d.calificacion === undefined ? null : d.calificacion,
         inspector: d.inspector || d.responsableCI || null,
-        pdfPendiente: d.origen === 'SISTEMA' && !pdf,
+        pdfPendiente: d.origen === 'SISTEMA' && !pdf && d.estadoFirma !== 'CANCELADO',
         responsable: d.snapshot ? d.snapshot.responsable : (d.responsable ? d.responsable.nombre : null),
         fotos: d.drive ? d.drive.fotos : 0, carpetaId: d.drive ? d.drive.carpetaId : null, pdfId: pdf,
         // Firmada dentro de un equipo, vista desde la línea (pendiente 2.45): su NUCO y el registro del equipo
@@ -929,6 +947,17 @@ const TelefoniaService = (function () {
     return veFacturacion_(sesion) || !r.factura ? r : Object.assign({}, r, { factura: null });
   }
 
+  /**
+   * «Facturas y adendums» (usuario, 7-dic): qué documentos del proveedor ya están cargados y cuáles faltan, por cuenta y
+   * periodo (LineasCargas). Son de todas las cuentas: nada para quien está limitado a su área. Los totales, solo con la
+   * sección de facturación (la caché es de todos).
+   */
+  function facturasEstado(token, forzar) {
+    const sesion = sinAlcance_(Permisos.puedeLeer(token, 'facturas-lineas'));
+    const r = LineasCargas.estado(!!forzar);
+    return veFacturacion_(sesion) ? r : LineasCargas.sinMontos(r);
+  }
+
   /** Acciones masivas de equipos (resguardo, reasignar, cancelar): formulario y aplicación. */
   function formularioMasivo(token, accion) {
     const sesion = operar_(token);
@@ -945,6 +974,10 @@ const TelefoniaService = (function () {
     const sesion = Auth.validarSesion(token);
     // Rol CLIENT: los avisos de Líneas son de todos los departamentos; la campana sale vacía, sin error
     if (Permisos.alcanceDe(sesion.correo)) return { noLeidas: 0, total: 0, hoy: null, items: [] };
+    // Son para quien trabaja Líneas: ni para quien no tiene ninguna de sus pantallas, ni para quien solo tiene Gestión
+    // de Activos (Capital Humano, 4-dic: solo ve esa pantalla). Antes le salían a cualquiera con sesión
+    const permisos = Permisos.deCorreo(sesion.correo);
+    if (!MODULOS_LINEAS.some((m) => m !== 'gestion-activos' && permisos[m])) return { noLeidas: 0, total: 0, hoy: null, items: [] };
     const esAprobador = LineasResguardos.puedeAprobar(usuarioResguardo_(sesion));
     return LineasUtil.paraCliente(LineasNotificaciones.bandeja(sesion.correo, Number(limite) || 0, { esAprobador: esAprobador }));
   }
@@ -1108,10 +1141,10 @@ const TelefoniaService = (function () {
   }
 
   return {
-    indice, equipo, linea, evidencias, historial, asignaciones, inspeccion, responsiva, catalogos, colaboradores, bitacora, formularioRegistro, recargarDatos,
+    indice, indiceGestionActivos, colaboradoresGestionActivos, equipo, linea, evidencias, historial, asignaciones, inspeccion, responsiva, catalogos, colaboradores, bitacora, formularioRegistro, recargarDatos,
     contextoInspeccion, contextoResponsiva, diagramaInspeccion, fotosInspeccionZip, prepararEvidencia, cancelarEvidencia, subirArchivo, guardarInspeccion, guardarResponsiva, identificacionesRegistradas, registrarMediciones, medirServidor, pasosServidor, generarPdf, subirPdfFirmado, quitarFotoInspeccion, crearRegistro, editarRegistro,
     vincular, fotosInspeccion, exportarBase, archivo, patronAppSheet, ultimoDocumentoNuco,
-    notificaciones, marcarNotificaciones, formularioMasivo, accionMasiva, panorama,
+    notificaciones, marcarNotificaciones, formularioMasivo, accionMasiva, panorama, facturasEstado,
     formularioResguardo, mandarResguardo, mandarCancelacion, bandejaResguardos, inspeccionResguardo, accionBandejaResguardo, vistaRetirarCancelacion, vistaQuitarPanel, quitarDelPanel,
     leerCarta, aplicarCarta, prepararCarta,
     MODULOS_LINEAS,

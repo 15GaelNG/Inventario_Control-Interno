@@ -97,10 +97,10 @@ const LineasDatos = (function () {
   }
 
   /** Lo que devuelve armar(), guardado mientras no cambie ninguna de las pestañas `nombres` */
-  function recordar(clave, nombres, armar, segundos) {
+  function recordar(clave, nombres, armar, segundos, rehacer) {
     const t = Date.now();
     let armo = false;
-    const r = CacheHojas.recordar(claveCache_(clave), nombres.map((n) => [id(), n]), () => { armo = true; return armar(); }, segundos);
+    const r = CacheHojas.recordar(claveCache_(clave), nombres.map((n) => [id(), n]), () => { armo = true; return armar(); }, segundos, rehacer);
     tiempo('recordar ' + clave + (armo ? ' (se armó)' : ' (de la caché)'), t);
     return r;
   }

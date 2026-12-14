@@ -186,6 +186,8 @@ const HologramasService = (function () {
     hoja: TABLA,
     huella: COLUMNAS_CLAVE,
     tambienLee: ['VEHICULOS'],
+    // Gestión de Activos también se arma con esta lista: la lee quien solo tiene esa pantalla (Capital Humano, 4-dic)
+    leenTambien: ['gestion-activos'],
     preparar: () => catalogoPorSerie_(),
     fila: (r, catalogo) => conCatalogo_(desdeOriginal_(r), catalogo[enMayusculas_(r['SERIE VEHICULO'])]),
     orden: { campo: 'FECHA_REGISTRO', desc: true },

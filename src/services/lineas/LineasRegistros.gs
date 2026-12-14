@@ -21,6 +21,54 @@ const LineasRegistros = (function () {
   /** Ya no se asignan (usuario, 4-oct): los registros que los tienen se quedan así. */
   const TIPOS_HISTORICOS = ['MODEM', 'BANDA ANCHA', 'CAMARA'];
   const TIPOS_DE_LINEA = ['PLAN', 'SIM BASICO'];
+  /**
+   * Lo que el equipo ES (columna TIPO DE EQUIPO de EQUIPOS), que se corrige en Corregir equipo (usuario, 30-nov). «Celular
+   * básico» y «Banda ancha» no son otro aparato: son su línea (SIM BASICO / BANDA ANCHA en el tipo de línea).
+   */
+  const TIPOS_DE_EQUIPO = ['CELULAR', 'MODEM', 'CAMARA'];
+  /** El tipo de equipo de un registro: el de su columna o, si está en blanco, el que dice su TIPO. */
+  function tipoEquipoDe_(base) {
+    const te = texto_(base['TIPO DE EQUIPO']).toUpperCase();
+    if (TIPOS_DE_EQUIPO.indexOf(te) >= 0) return te;
+    return { 'MODEM': 'MODEM', 'BANDA ANCHA': 'MODEM', 'CAMARA': 'CAMARA' }[texto_(base['TIPO']).toUpperCase()] || 'CELULAR';
+  }
+  /**
+   * Los tipos que se eligen en Corregir equipo (usuario, 1-dic: «solo deben salir» estos cinco, no CELULAR/MODEM/CAMARA). El
+   * TIPO sigue saliendo de EQUIPOS y LINEAS (LineasLectura.tipoViejo_): al guardar, el elegido se escribe como el tipo de
+   * equipo y el tipo de su línea (tipoCorregido_). Un registro que ya es CAMARA la conserva como opción.
+   */
+  const TIPO_CORREGIR = '_TIPO';
+  const TIPOS_CORREGIR = ['EQUIPO', 'EQUIPO + SIM', 'EQUIPO + SIM BASICO', 'BANDA ANCHA', 'MODEM'];
+  const TIPOS_CON_LINEA = ['EQUIPO + SIM', 'EQUIPO + SIM BASICO', 'BANDA ANCHA'];
+  /**
+   * Lo que cambia en las hojas al elegir otro TIPO en Corregir equipo: { 'TIPO DE EQUIPO'?, 'TIPO DE LINEA'? }. `valores`
+   * es lo del formulario (trae la línea solo si el equipo no tenía: se le puede poner una ahí mismo). Truena si el tipo
+   * pide línea y no hay, o si es EQUIPO (sin línea) y sí hay.
+   */
+  function tipoCorregido_(tipo, base, valores) {
+    const t = texto_(tipo).toUpperCase();
+    const actual = texto_(base['TIPO']).toUpperCase();
+    if (!t || t === actual) return {};
+    const de = (c) => texto_(c in valores ? valores[c] : base[c]);
+    const conLinea = !!(LineasUtil.txt(de('NUMERO TELEFONO')) || LineasUtil.txt(de('NUMERO SIM'))) && de('ESTATUS LINEA').toUpperCase() !== 'CANCELADA';
+    if (TIPOS_CON_LINEA.indexOf(t) >= 0 && !conLinea) {
+      throw new Error(t + ' lleva línea y este equipo no tiene: escribe su número en la sección Línea, o elige EQUIPO o MODEM.');
+    }
+    if (t === 'EQUIPO' && conLinea) {
+      throw new Error('EQUIPO es sin línea y este equipo tiene la ' + (de('NUMERO TELEFONO') || de('NUMERO SIM')) +
+        ': desvincúlala primero o elige EQUIPO + SIM.');
+    }
+    const cambios = {};
+    const te = { 'MODEM': 'MODEM', 'BANDA ANCHA': 'MODEM', 'CAMARA': 'CAMARA' }[t] || 'CELULAR';
+    if (te !== tipoEquipoDe_(base)) cambios['TIPO DE EQUIPO'] = te;
+    if (conLinea) {
+      const tl = de('TIPO DE LINEA').toUpperCase();
+      const especial = tl === 'SIM BASICO' || tl === 'BANDA ANCHA';
+      const nueva = { 'EQUIPO + SIM BASICO': 'SIM BASICO', 'BANDA ANCHA': 'BANDA ANCHA' }[t] || (especial ? 'PLAN' : '');
+      if (nueva && nueva !== tl) cambios['TIPO DE LINEA'] = nueva;
+    }
+    return cambios;
+  }
   // Agregar línea (usuario, 8-oct): campos que no son columnas (empiezan con «_»: no se escriben en la hoja)
   const VINCULAR = '_VINCULAR';
   const NUCO_VINCULAR = '_NUCO';
@@ -181,6 +229,7 @@ const LineasRegistros = (function () {
     const lineaSola = !nuevo && !conEquipo && !lineaEnEquipo;
     // Sin la línea en el formulario, el TIPO no se puede calcular en pantalla: se muestra el que tiene
     const tipoFijo = historico || lineaEnEquipo || equipoConLinea;
+    const corregirTipoEquipo = conEquipo && !nuevo;
     const fijo = (columna, etiqueta, valor, extra) => campo_(columna, etiqueta, 'calculado', Object.assign({ valor: valor, soloLectura: true, fijo: true }, extra || {}));
     const ed = (columna, etiqueta, control, extra) => campo_(columna, etiqueta, control, Object.assign({ valor: v(columna) }, extra || {}));
     const titulo = (texto, icono) => ({ tipo: 'titulo', texto: texto, icono: icono });
@@ -190,7 +239,12 @@ const LineasRegistros = (function () {
       // El NUCO se propone (pendiente 2.59) y se puede cambiar: «auto» hasta que lo escriban
       conEquipo && nuevo ? ed('NUCO', 'NUCO', 'numero', { valor: (ctx && ctx.nucoSiguiente) || '', sugerido: !!(ctx && ctx.nucoSiguiente), requerido: 'SIEMPRE', valida: 'NUCO' })
         : (conEquipo || LineasUtil.nucoVisible(v('NUCO')) ? fijo('NUCO', 'NUCO', LineasUtil.nucoVisible(v('NUCO')) || '') : null),
-      fijo('TIPO', 'Tipo', tipoFijo ? tipoActual : (nuevo ? '' : tipoActual), tipoFijo ? {} : { formula: 'TIPO_' + parte }),
+      // Corregir equipo (usuario, 30-nov y 1-dic): el TIPO se elige de los cinco; al guardar pasa al tipo de equipo y al de
+      // su línea (tipoCorregido_), y el TIPO del registro vuelve a salir de ahí (LineasLectura)
+      corregirTipoEquipo ? campo_(TIPO_CORREGIR, 'Tipo', 'lista', { valor: tipoActual,
+        opciones: TIPOS_CORREGIR.concat(tipoActual && TIPOS_CORREGIR.indexOf(tipoActual) < 0 ? [tipoActual] : []),
+        requerido: 'SIEMPRE', valida: 'LISTA', validaSiCambia: true })
+        : fijo('TIPO', 'Tipo', tipoFijo ? tipoActual : (nuevo ? '' : tipoActual), tipoFijo ? {} : { formula: 'TIPO_' + parte }),
       lineaEnEquipo ? fijo('_RESPONSABLE_EQUIPO', 'Responsable (del equipo)', v('RESPONSABLE') || '—') : null,
     ].filter(Boolean);
     const equipo = !conEquipo ? [] : [
@@ -252,7 +306,10 @@ const LineasRegistros = (function () {
     // La línea de un equipo, como en el formulario del equipo: sin obligatorios (hay registros viejos sin compañía)
     const lineaReq = conEquipo || lineaEnEquipo ? 'NUNCA' : 'SIEMPRE';
     const enlazar = conEquipo && !nuevo && !tieneLinea;
-    const tiposLinea = TIPOS_DE_LINEA.concat(TIPOS_DE_LINEA.indexOf(texto_(v('TIPO DE LINEA')).toUpperCase()) < 0 && texto_(v('TIPO DE LINEA')) ? [texto_(v('TIPO DE LINEA')).toUpperCase()] : []);
+    // La línea de un módem también puede ser BANDA ANCHA (usuario, 30-nov: así se llega a los cinco tipos de equipo)
+    const deModem = (conEquipo || lineaEnEquipo) && !nuevo && tipoEquipoDe_(base) === 'MODEM';
+    const tiposLinea = TIPOS_DE_LINEA.concat(deModem ? ['BANDA ANCHA'] : [], texto_(v('TIPO DE LINEA')) ? [texto_(v('TIPO DE LINEA')).toUpperCase()] : [])
+      .filter((x, i, a) => a.indexOf(x) === i);
     const linea = [
       titulo('LÍNEA', 'card-sim'),
     ].concat(conEquipo ? [] : identificacion, [
@@ -329,7 +386,11 @@ const LineasRegistros = (function () {
     ] : [], conEquipo ? [
       ed('PIN EQUIPO', 'PIN EQUIPO', 'texto', { valida: 'PIN_EQ', literal: true, secreto: true }),
       ed('PATRON', 'Patrón', 'patron', { secreto: true }),
-    ] : [], ['MODEM', 'BANDA ANCHA'].indexOf(tipoActual) >= 0 ? [
+    ] : [], corregirTipoEquipo ? [
+      // Aparece en cuanto el equipo es MODEM (usuario, 30-nov: el tipo de equipo ya se corrige aquí mismo)
+      ed('CONTRASEÑA MODEM', 'Contraseña del módem', 'texto', { literal: true, secreto: true,
+        mostrar: { o: [{ campo: TIPO_CORREGIR, igual: 'MODEM' }, { campo: TIPO_CORREGIR, igual: 'BANDA ANCHA' }] } }),
+    ] : ['MODEM', 'BANDA ANCHA'].indexOf(tipoActual) >= 0 ? [
       ed('CONTRASEÑA MODEM', 'Contraseña del módem', 'texto', { literal: true, secreto: true }),
     ] : []);
     const conAccesos = accesos.length > 1 ? accesos : [];
@@ -422,6 +483,8 @@ const LineasRegistros = (function () {
         ? (/INICIO PLAN|FIN PLAN|FECHA INSPECCION/.test(k) ? Utilities.formatDate(v, ZONA, 'yyyy-MM-dd') : Utilities.formatDate(v, ZONA, 'dd/MM/yyyy HH:mm'))
         : (v === null || v === undefined ? '' : String(v));
     });
+    // Un equipo con su TIPO DE EQUIPO en blanco toma el que dice su TIPO: así no sale como cambio ni como obligatorio vacío
+    if (LineasRepo.TIPOS_CON_EQUIPO[texto_(base['TIPO']).toUpperCase()]) base['TIPO DE EQUIPO'] = tipoEquipoDe_(base);
     return base;
   }
 
@@ -752,6 +815,10 @@ const LineasRegistros = (function () {
         const despues = valores[c] instanceof Date ? Utilities.formatDate(valores[c], ZONA, 'yyyy-MM-dd') : texto_(valores[c]);
         if (texto_(antes) !== despues) cambios[c] = valores[c];
       });
+      // Un equipo con TIPO DE EQUIPO en blanco muestra el que dice su TIPO: si se queda igual, no es un cambio
+      if ('TIPO DE EQUIPO' in cambios && texto_(cambios['TIPO DE EQUIPO']).toUpperCase() === tipoEquipoDe_(base)) delete cambios['TIPO DE EQUIPO'];
+      // El TIPO elegido en Corregir equipo: al tipo de equipo y al de su línea (usuario, 1-dic)
+      if (parte === 'EQUIPO' && TIPO_CORREGIR in r.valores) Object.assign(cambios, tipoCorregido_(r.valores[TIPO_CORREGIR], base, valores));
       // Los datos de la persona solo quedan en blanco al mandar a resguardo (usuario, 4-oct): aquí no se vacían
       const vacios = PERSONA_SOLO_RESGUARDO.filter((c) => !enBlanco_(base[c]) && c in cambios && enBlanco_(valores[c]));
       if (vacios.length) throw new Error(vacios.join(', ') + ': no se deja en blanco al corregir; solo «Mandar a resguardo» lo deja en blanco.');
@@ -1023,7 +1090,7 @@ const LineasRegistros = (function () {
   return {
     formulario, crear, editar, formularioMasivo, accionMasiva, camposAdicionales, cuantosAdicionales, CUENTA_ADICIONALES,
     _elementos: elementos_, _resolver: resolver_, _cumple: cumple_, _elementosMasivos: elementosMasivos_, _tipoAutomatico: tipoAutomatico_,
-    _estatusAltaLinea: estatusAltaLinea_, _equiposSinLinea: equiposSinLinea_, _lineasSueltas: lineasSueltas_, _contextoEdicion: contextoEdicion_, ESTATUS_LINEA_PANEL,
+    _estatusAltaLinea: estatusAltaLinea_, _equiposSinLinea: equiposSinLinea_, _lineasSueltas: lineasSueltas_, _contextoEdicion: contextoEdicion_, _tipoCorregido: tipoCorregido_, ESTATUS_LINEA_PANEL,
     ESTATUS_EQUIPO_FINAL, CANCELACION_PANEL, CANCELACION_DIRECTA, _lineaSaleDelEquipo: lineaSaleDelEquipo_, _exigirSinPersona: exigirSinPersona_,
   };
 })();

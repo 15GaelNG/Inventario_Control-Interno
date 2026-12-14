@@ -241,6 +241,17 @@
     }),
     apiOfrendaEncender: () => respuestas.apiOfrenda(),
     apiOfrendaApagar: () => respuestas.apiOfrenda(),
+    // El árbol de Navidad (TemporadaService): 31 esferas, una propia
+    apiTemporadaArbol: () => {
+      const deseos = ['Que el 2027 nos traiga salud', 'Gracias por la paciencia de todo el año', '', 'Más días de campo y menos pendientes',
+        'Que lleguen todas las facturas a tiempo', '', 'Paz y unión para sus familias', '', 'Un año con menos tráfico en la autopista', 'Abrazos a todo el equipo de Flotillas'];
+      const colores = ['rojo', 'oro', 'verde', 'azul', 'plata', 'rosa'];
+      const esferas = Array.from({ length: 31 }, (_, i) => ({ id: 'e' + i, deseo: deseos[i % deseos.length], color: colores[(i * 5) % 6], mia: i === 7 }));
+      esferas[7].deseo = 'Que nunca falte el ponche en la oficina';
+      return { total: esferas.length, esferas, mia: { id: 'e7', deseo: esferas[7].deseo, color: esferas[7].color }, moderar: true, abierto: true };
+    },
+    apiTemporadaArbolColgar: () => respuestas.apiTemporadaArbol(),
+    apiTemporadaArbolQuitar: () => respuestas.apiTemporadaArbol(),
     ...LISTAS,
     ...FICHAS,
     apiUberPanorama: UBER_PANORAMA,
@@ -502,6 +513,29 @@
       { id: 63, nombre: 'Solicitud - Análisis de Datos', modulo: '', moduloEtiqueta: '', campos: [] }],
     apiHelpdeskGuardados: JSON.stringify([]),
     // ---------- Líneas Telefónicas (fase 0 de la homologación: Líneas no tenía escenas) ----------
+    // Facturas y adendums (7-dic): el cálculo real (construir.js pone window.__LineasCargas) con cuentas inventadas al 7-dic.
+    // Telcel EMPRESA UNO al día hasta octubre (jun–ago del cuadre); FRACCIONADORA DOS con octubre a medias; AT&T plan sin
+    // adendum de octubre ni noviembre; SIM sin adendum
+    apiLineasFacturasEstado: () => {
+      const cuentas = [['11100001', 'TELCEL', 'EMPRESA UNO SERVICIOS SC', 'EUS050620AB1', '27', 'PLANES'],
+        ['11100002', 'TELCEL', 'EMPRESA UNO SERVICIOS SC', 'EUS050620AB1', '27', 'PLANES'], ['11100003', 'TELCEL', 'EMPRESA UNO SERVICIOS SC', 'EUS050620AB1', '27', 'PLANES'],
+        ['22200001', 'TELCEL', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '27', 'PLANES'], ['22200002', 'TELCEL', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '27', 'PLANES'],
+        ['333000111', 'AT&T', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '15', 'PLANES'], ['333000222', 'AT&T', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '15', 'PLANES'],
+        ['444000333', 'AT&T', 'FRACCIONADORA DOS SA DE CV', 'FDO910430AB1', '11', 'SIM BASICOS']];
+      const f = [];
+      const add = (c, d, n, t, a, carga) => { for (let i = 0; i < n; i++) f.push([c, d, t / n, a, carga]); };
+      ['06', '07', '08', '09', '10'].forEach((m) => ['11100001', '11100002', '11100003'].forEach((c, i) => add(c, '27/' + m + '/2026', [180, 4, 2][i], [52000, 1200, 650][i],
+        m < '09' ? 'Estado de cuenta Telcel EUS · AGREGADO POR CUADRE (REPORTE LÍNEAS, 29/10/2026)' : 'Estado de cuenta Telcel EUS · ' + m + '/2026', m < '09' ? '29/10/2026' : '26/11/2026')));
+      ['06', '07', '08', '09'].forEach((m) => ['22200001', '22200002'].forEach((c, i) => add(c, '27/' + m + '/2026', [120, 12][i], [33000, 3100][i], 'Estado de cuenta Telcel FDO · ' + m + '/2026', '26/11/2026')));
+      add('22200001', '27/10/2026', 118, 32500, 'Estado de cuenta Telcel FDO · octubre 2026', '26/11/2026');
+      ['06', '07', '08', '09', '10', '11'].forEach((m) => ['333000111', '333000222'].forEach((c, i) => add(c, '15/' + m + '/2026', [10, 415][i], [2500, 118000][i],
+        'Factura AT&T · ' + m + '/2026', m === '11' ? '07/12/2026' : '26/11/2026')));
+      ['06', '07', '08', '09', '10', '11'].forEach((m) => add('444000333', '11/' + m + '/2026', 70, 1800, 'Factura AT&T SIM básicos · ' + m + '/2026', '26/11/2026'));
+      const a = [['11100001', 'Adendum Telcel EUS · septiembre 2026', '28/09/2026', '26/11/2026'], ['11100001', 'Adendum Telcel EUS · noviembre 2026', '03/11/2026', '26/11/2026'],
+        ['22200001', 'Adendum Telcel FDO · septiembre 2026', '29/09/2026', '26/11/2026'], ['22200001', 'Adendum Telcel FDO · octubre 2026', '30/10/2026', '26/11/2026'],
+        ['333000111', 'Barrido AT&T · septiembre 2026', '18/09/2026', '26/11/2026']];
+      return window.__LineasCargas.armar_({ cuentas: cuentas, facturas: f, adendums: a }, '2026-12-07');
+    },
     // El Panorama (LineasPanorama.panorama): registros en columnas y la comparación contra la factura (29-oct)
     apiLineasPanorama: (() => {
       const meses = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
@@ -811,10 +845,10 @@
     modulos.forEach((m) => { delete state.permisos[m]; });
   }
 
-  /** Día de Muertos (html/temporada.html) abierto, visto por un ADMIN (o por cualquiera: rol) */
-  function temporada(rol) {
+  /** Una temporada (html/temporada-*.html; Día de Muertos si no se dice) abierta, vista por un ADMIN (o por cualquiera: rol) */
+  function temporada(rol, cual) {
     state.sesion.rol = rol || 'ADMIN';
-    Temporada.aplicar('muertos');
+    Temporada.aplicar(cual || 'muertos');
   }
 
   /** Lo que contestan las api… de Seguridad en las escenas de Mi perfil */
@@ -866,7 +900,42 @@
     // El engrane (componentes/apariencia.html) con la sección de la temporada: lo de cada quien
     // (sin la parte de administración) y el del ADMIN
     'muertos-panel': async () => { temporada('USUARIO'); await abrir('dashboard'); (await hasta('.ap-boton')).click(); await hasta('#ap-temporada:not([hidden]) .dm-panel-opciones'); await esperar(400); },
-    'muertos-panel-admin': async () => { temporada(); await abrir('dashboard'); (await hasta('.ap-boton')).click(); await hasta('[data-dm-global]'); await esperar(400); },
+    'muertos-panel-admin': async () => { temporada(); await abrir('dashboard'); (await hasta('.ap-boton')).click(); await hasta('[data-tp-elegir]'); await esperar(400); },
+    // Navidad e invierno (html/temporada-navidad.html)
+    'navidad-inicio': async () => { temporada(null, 'navidad'); await abrir('dashboard'); await hasta('.nv-banner .nv-foco'); await esperar(900); },
+    'navidad-login': async () => { temporada(null, 'navidad'); state.token = null; render(); await hasta('.nv-login .nv-foco'); await esperar(1200); },
+    'navidad-carga': async () => {
+      temporada(null, 'navidad');
+      montarVista('tpl-loading', null, document.getElementById('loading-screen-container'));
+      await hasta('.nv-arbolito');
+      document.querySelectorAll('.loading-icon').forEach((el, i) => { if (i < 2) el.classList.add('active'); });
+      document.getElementById('loading-bar-fill').style.width = '55%';
+      document.getElementById('loading-message').textContent = 'Colgando las esferas…';
+      await esperar(900);
+    },
+    'navidad-arbol': async () => { temporada(null, 'navidad'); await abrir('dashboard'); (await hasta('.nv-banner-arbol')).click(); await hasta('.nv-deseo'); await esperar(1200); },
+    'navidad-menu': async () => {
+      temporada(null, 'navidad'); await abrir('vehiculos');
+      const menu = document.getElementById('sidebar');
+      const grupo = document.querySelector('.nav-subitem.active');
+      if (grupo) grupo.closest('.nav-group').classList.add('expanded');
+      if (Pantalla.esAngosta()) (await hasta('.shell-menu-btn')).click();
+      else menu.classList.remove('collapsed');
+      await esperar(700);
+    },
+    // El interruptor de las luces del menú, después de un clic (Aleatorias → En cascada)
+    'navidad-interruptor': async () => {
+      localStorage.removeItem('nv-preferencias');
+      temporada(null, 'navidad'); await abrir('vehiculos');
+      const menu = document.getElementById('sidebar');
+      if (Pantalla.esAngosta()) (await hasta('.shell-menu-btn')).click();
+      else menu.classList.remove('collapsed');
+      await esperar(600);
+      (await hasta('.nv-interruptor')).click();
+      await esperar(500);
+    },
+    'navidad-panel': async () => { temporada('USUARIO', 'navidad'); await abrir('dashboard'); (await hasta('.ap-boton')).click(); await hasta('#ap-temporada:not([hidden]) .nv-segmento'); await esperar(400); },
+    'navidad-panel-admin': async () => { temporada(null, 'navidad'); await abrir('dashboard'); (await hasta('.ap-boton')).click(); (await hasta('[data-tp-elegir]')).scrollIntoView(); await esperar(400); },
     // Mi perfil (el usuario al pie del menú) y el menú abierto con el usuario abajo
     'mi-perfil': async () => { Temporada.aplicar(''); await abrir('dashboard'); (await hasta('.sidebar-usuario-tarjeta')).click(); await hasta('.perfil-grupo'); await esperar(400); },
     // Seguridad (js/app-seguridad.html, 23-oct): los pasos del login y "Contraseña y seguridad" de Mi perfil
@@ -1015,6 +1084,15 @@
       fila.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 80, clientY: r.top + 10 })); await esperar(600);
     },
     'lineas-panorama': async () => { await abrir('panorama-lineas'); await esperar(800); },
+    // Facturas y adendums (7-dic): la pantalla y el detalle de una celda que falta
+    'lineas-facturas': async () => { await abrir('facturas-lineas'); await hasta('.ln-fac-celda'); await esperar(500); },
+    'lineas-facturas-calendario': async () => {
+      await abrir('facturas-lineas'); (await hasta('.ln-fac-calendario .ln-fac-celda')); await esperar(400);
+      document.querySelector('.ln-fac-calendario').scrollIntoView({ block: 'start' }); await esperar(400);
+    },
+    'lineas-facturas-detalle': async () => {
+      await abrir('facturas-lineas'); (await hasta('.ln-fac-celda.ln-fac-e-falta')).click(); await esperar(700);
+    },
     // Las pestañas del Panorama (30-oct): una escena por tema
     ...Object.fromEntries(['lineas', 'factura', 'equipos', 'ventas'].map((t) => ['lineas-panorama-' + t, async () => {
       await abrir('panorama-lineas'); await esperar(800);

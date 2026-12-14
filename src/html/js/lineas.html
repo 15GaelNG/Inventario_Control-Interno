@@ -26,12 +26,6 @@
     const porcentaje = Formato.porcentaje;
     const miles = (n) => Formato.miles(n);
 
-    /** Activos de otro módulo para Gestión de Activos: si la persona no tiene permiso en ese
-     *  módulo ni se pregunta (el servidor lo rechazaría y quedaría un error en los registros) —
-     *  regresa null, y la tarjeta y el conteo de ese módulo se omiten. */
-    const deOtroModulo = (modulo, api) => (permisoDe(modulo)
-      ? callServerCacheado(api, state.token).catch(() => [])
-      : Promise.resolve(null));
     /** Ícono de Lucide (lucide.dev/icons) como SVG en línea: icono('smartphone'). */
     const icono = (nombre, clase) => Iconos.svg(nombre, 'ln-icon' + (clase ? ' ' + clase : ''));
     /** Rellena los <span data-ln-icon="nombre"> de las plantillas. */
@@ -1458,9 +1452,9 @@
      * CANCELADA ya no cuenta. MODEM, BANDA ANCHA y CAMARA (histórico) se quedan como están.
      */
     function tipoAutomatico(v, ctx) {
-      if (ctx && ctx.historico) return ctx.tipoInicial || '';
       const txt = (c) => String((v || {})[c] || '').trim().toUpperCase();
       const vacio = (x) => !x || ['N/A', 'NA', 'NO APLICA', '-', 'SOLO LINEA', 'SIN EQUIPO'].indexOf(x) >= 0;
+      if (ctx && ctx.historico) return ctx.tipoInicial || '';
       const conLinea = (!vacio(txt('NUMERO TELEFONO')) || !vacio(txt('NUMERO SIM'))) && txt('ESTATUS LINEA') !== 'CANCELADA';
       const basica = txt('TIPO DE LINEA') === 'SIM BASICO';
       if (ctx && ctx.parte === 'LINEA' && txt('_VINCULAR') !== 'TRUE') return basica ? 'SIM BASICO' : 'LINEA';
@@ -2222,6 +2216,7 @@
      * (guardarListaLimpia): a un ADMIN el servidor se los manda, pero en una computadora compartida no deben quedar.
      */
     guardarListaLimpia('apiLineasIndice', sinSecretos_);
+    guardarListaLimpia('apiGestionActivosIndice', sinSecretos_);   // el de Gestión de Activos (todas las áreas), igual
     function cargarIndice(forzar) {
       if (!forzar && memoria.indicePendiente) return memoria.indicePendiente;
       if (!forzar && memoria.indice && Date.now() - memoria.cargadoEn < VIGENCIA_INDICE_MS) return Promise.resolve(memoria.indice);
@@ -2300,26 +2295,32 @@
     }
 
     function procesarIndice_(r) {
-      {
-        const porNuco = porNucoIndice_;
-        memoria.vistaColumnas = (r.vista && r.vista.columnas) || null;
-        // Columnas de la vista de tabla del AppSheet (por ID del registro) dentro de cada fila del índice
-        const vista = {};
-        ((r.vista && r.vista.filas) || []).forEach((f) => {
-          const o = {};
-          r.vista.columnas.forEach((c, i) => { o[c] = f[i + 1]; });
-          vista[f[0]] = o;
-        });
-        const conVista = (x) => Object.assign(x, vista[x.id] || {});
-        memoria.indice = {
-          columnas: { equipos: r.equipos.columnas, lineas: r.lineas.columnas },
-          equipos: filasComoObjetos(r.equipos).map(conVista).sort(porNuco),
-          lineas: filasComoObjetos(r.lineas).map(conVista).sort(porNuco),
-          generadoEn: r.equipos.generadoEn,
-        };
-        memoria.cargadoEn = Date.now();
-        return memoria.indice;
-      }
+      memoria.vistaColumnas = (r.vista && r.vista.columnas) || null;
+      memoria.indice = armarIndice(r);
+      memoria.cargadoEn = Date.now();
+      return memoria.indice;
+    }
+
+    /**
+     * El índice del servidor como lo usan las pantallas: { columnas, equipos, lineas, generadoEn }, cada fila un objeto
+     * con las columnas de la vista de tabla del AppSheet. Sin tocar memoria: Gestión de Activos arma así el suyo (el de
+     * todas las áreas, apiGestionActivosIndice), aparte del de Líneas Telefónicas.
+     */
+    function armarIndice(r) {
+      // Columnas de la vista de tabla del AppSheet (por ID del registro) dentro de cada fila del índice
+      const vista = {};
+      ((r.vista && r.vista.filas) || []).forEach((f) => {
+        const o = {};
+        r.vista.columnas.forEach((c, i) => { o[c] = f[i + 1]; });
+        vista[f[0]] = o;
+      });
+      const conVista = (x) => Object.assign(x, vista[x.id] || {});
+      return {
+        columnas: { equipos: r.equipos.columnas, lineas: r.lineas.columnas },
+        equipos: filasComoObjetos(r.equipos).map(conVista).sort(porNucoIndice_),
+        lineas: filasComoObjetos(r.lineas).map(conVista).sort(porNucoIndice_),
+        generadoEn: r.equipos.generadoEn,
+      };
     }
 
     /**
@@ -2619,6 +2620,27 @@
         });
     }
 
+    /**
+     * Cancelar documento (usuario, 26-nov): una responsiva o inspección que se mandó a firmar con un dato mal y se volvió
+     * a hacer. Pide el motivo; sus ligas dejan de servir y sale de Firmas pendientes (LineasFirmaRemota.cancelar). Lo usan
+     * Documentos, la página del documento y Firmas pendientes. `d` = { tipoPdf, id, titulo }. La respuesta, o null.
+     */
+    function cancelarFirmaPendiente(d) {
+      const cual = d.tipoPdf === 'INSPECCION' ? 'La inspección' : 'La responsiva';
+      return pedirDatos('Cancelar documento', d.titulo || '', [{ clave: 'motivo', etiqueta: 'Motivo', requerido: true, area: true, minimo: 4 }],
+        'Cancelar documento', {
+          peligro: true, espera: 'Cancelando',
+          detalle: [cual + ' deja de esperar firmas y sale de Firmas pendientes.', 'Sus ligas dejan de servir: quien la abra ya no podrá firmar.',
+            'Se queda en Documentos como Cancelado; el motivo va al historial.',
+            'Lo que se cambió en la línea al guardarla no se regresa (corrígelo con Editar si hace falta).', 'No se puede deshacer.'],
+          alConfirmar: (datos) => llamar('apiLineasFirmaRemotaCancelar', d.tipoPdf, d.id, datos.motivo),
+        })
+        .then((r) => {
+          if (r) aviso(icono('circle-check') + ' Documento cancelado: sus ligas ya no sirven.', 6000);
+          return r;
+        });
+    }
+
     return {
       precargar: precargar,
       // La base para las pantallas (lineas-*.html, fase 6.2) y para los módulos en su propio archivo (p. ej. el temporal
@@ -2633,13 +2655,13 @@
         abrirPanelLateral: abrirPanelLateral, abrirUltimoDesdeMenu: abrirUltimoDesdeMenu,
         activarAdicionales: activarAdicionales, activarBloqueo: activarBloqueo, activarCombosEn: activarCombosEn,
         activarIdentificaciones: activarIdentificaciones, activarPasos: activarPasos, alternarMulti: alternarMulti,
-        aplicarBloqueo: aplicarBloqueo, aplicarCambiosIndice: aplicarCambiosIndice, aplicarReglasEn: aplicarReglasEn,
-        bloqueadoDG: bloqueadoDG, bloqueoElegido: bloqueoElegido, calificacionAppSheet: calificacionAppSheet,
+        aplicarBloqueo: aplicarBloqueo, aplicarCambiosIndice: aplicarCambiosIndice, aplicarReglasEn: aplicarReglasEn, armarIndice: armarIndice,
+        bloqueadoDG: bloqueadoDG, bloqueoElegido: bloqueoElegido, calificacionAppSheet: calificacionAppSheet, cancelarFirmaPendiente: cancelarFirmaPendiente,
         cargarAccesorios: cargarAccesorios, cargarCatalogos: cargarCatalogos, cargarColaboradores: cargarColaboradores,
         cargarIndice: cargarIndice, cargarPatronesAppSheet: cargarPatronesAppSheet, colorAppSheet: colorAppSheet,
         columnasDeHoja: columnasDeHoja, conSelectorBloqueo: conSelectorBloqueo, contarDesde: contarDesde,
         bajarBase64: bajarBase64, contarPor: contarPor, copiarTexto: copiarTexto, crearFirma: crearFirma, cumpleCondicion: cumpleCondicion,
-        deOtroModulo: deOtroModulo, diaClave: diaClave, dinero: dinero, elegirPastilla: elegirPastilla,
+        diaClave: diaClave, dinero: dinero, elegirPastilla: elegirPastilla,
         enlaceDrive: enlaceDrive, errorPinBloqueo: errorPinBloqueo, erroresFormularioEn: erroresFormularioEn,
         esPuntosPatron: esPuntosPatron, exportarBase: exportarBase, fecha: fecha, fechaHora: fechaHora,
         filasComoObjetos: filasComoObjetos, firmaGuardadaEn: firmaGuardadaEn, flechasPatron: flechasPatron,

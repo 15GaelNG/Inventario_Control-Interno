@@ -186,6 +186,11 @@ console.log('4d. Alcance como atributo del perfil (fase 3, 14-oct)');
   ok(Modulos.respetaAlcance('vehiculos') && Modulos.respetaAlcance('vehiculos.exportar') && Modulos.respetaAlcance('sistemas-vehiculos') &&
     !Modulos.respetaAlcance('lineas-telefonicas.historial') && !Modulos.respetaAlcance('verificaciones'),
     'el catálogo dice qué respeta el alcance (exportar, el de su módulo; los de solo enlaces, sí; un módulo nuevo, no)');
+  // Gestión de Activos (alcance 'todas', 4-dic): un CLIENT de Capital Humano la tiene (y su exportar), nada más
+  const ch = [['perfil:CAPITAL HUMANO', 'gestion-activos', 'LECTURA'], ['CAPITAL HUMANO', 'perfil:CAPITAL HUMANO', 'ASIGNADO']];
+  const pch = Permisos.resolver_(u({ ROL: 'CLIENT', AREA: 'CAPITAL HUMANO' }), ch, Modulos.ids());
+  ok(JSON.stringify(pch) === JSON.stringify({ 'gestion-activos': 'LECTURA', 'gestion-activos.exportar': 'LECTURA' }),
+    'un CLIENT con Gestión de Activos la tiene (alcance \'todas\'), con su exportar, y nada más: ' + JSON.stringify(pch));
 }
 
 console.log('5. La semilla (traducción de AppSheet)');

@@ -1157,6 +1157,18 @@ const LineasCaptura = (function () {
   }
 
   /**
+   * La imagen del patrón que guarda la fila (PATRON en la inspección, CONTRASEÑA en la responsiva), dibujada con sus
+   * puntos, o null. Con un PIN o una contraseña en PIN EQUIPO, el patrón que quedó de antes no va en el PDF (usuario,
+   * 9-oct). La usan generarPdf y la vista previa de la firma a distancia (usuario, 30-nov: ahí no salía el patrón).
+   */
+  function patronDeFila_(fila, esInspeccion) {
+    const col = (c) => LineasUtil.col(fila, c);
+    const rutaPatron = LineasUtil.patronVigente(col('PIN EQUIPO'), col(esInspeccion ? 'PATRON' : 'CONTRASEÑA'));
+    if (!rutaPatron) return null;
+    return LineasPatronPng.blob(rutaPatron, esInspeccion ? '#ddebf7' : '#ffffff') || LineasArchivos.blob(rutaPatron);
+  }
+
+  /**
    * Genera el PDF de una inspección o responsiva capturada en el sistema. `forzar` = Regenerar PDF (usuario, 5-oct): se
    * vuelve a hacer con la plantilla y los datos de la hoja, sin capturar de nuevo, y queda como versión nueva del MISMO
    * archivo (mismo enlace; la anterior se conserva en el historial de versiones de Drive, como Subir PDF firmado).
@@ -1171,6 +1183,10 @@ const LineasCaptura = (function () {
     const tabla = esInspeccion ? LineasRepo.TAB.INSP : LineasRepo.TAB.RESP;
     const fila = leerFilaPorId_(tabla, id);
     if (!fila) throw new Error('No existe ' + (esInspeccion ? 'la inspección ' : 'la responsiva ') + id);
+    // Mandado a firmar por error y cancelado (LineasFirmaRemota.cancelar, 26-nov): ya no lleva PDF
+    if (String(LineasUtil.col(fila, 'ESTADO FIRMA') || '').trim().toUpperCase() === 'CANCELADO') {
+      throw new Error((esInspeccion ? 'Esta inspección' : 'Esta responsiva') + ' se canceló; no se le genera PDF.');
+    }
     const ids = LineasDatos.idsDeFila(fila);
     const ev = evidenciaSistema_(ids);
     if (!ev) throw new Error('Solo se generan PDF de registros capturados en el sistema.');
@@ -1206,11 +1222,7 @@ const LineasCaptura = (function () {
     // Firmas: las de la captura o las nuevas; si la fila trae una ruta de imagen (AppSheet), se busca en la carpeta de la app
     const archivo = (c) => LineasArchivos.blob(col(c));
     const imagen = (clave, c, nombre) => (firmas && firmas[clave] ? blobBase64_(firmas[clave], nombre) : archivo(c));
-    const colPatron = esInspeccion ? 'PATRON' : 'CONTRASEÑA';
-    // Con un PIN o una contraseña en PIN EQUIPO, el patrón que quedó de antes no va en el PDF (usuario, 9-oct)
-    const rutaPatron = LineasUtil.patronVigente(col('PIN EQUIPO'), col(colPatron));
-    const patron = firmas && firmas.patron ? blobBase64_(firmas.patron, 'patron.png')
-      : (rutaPatron ? LineasPatronPng.blob(rutaPatron, esInspeccion ? '#ddebf7' : '#ffffff') || LineasArchivos.blob(rutaPatron) : null);
+    const patron = firmas && firmas.patron ? blobBase64_(firmas.patron, 'patron.png') : patronDeFila_(fila, esInspeccion);
     crono.marcar('patrón');
     const destino = PDF[tipo];
     const deFiles = esInspeccion ? '' : pasarALineas_(fila, ev, id);
@@ -1370,6 +1382,7 @@ const LineasCaptura = (function () {
   function subirPdfFirmado(registro, doc, base64, usuario) {
     if (!base64) throw new Error('Elige el PDF firmado.');
     const bytes = Utilities.base64Decode(String(base64));
+    if (doc.estadoFirma === 'CANCELADO') throw new Error('Este documento se canceló; no se le sube PDF.');
     if (bytes.length > 15 * 1024 * 1024) throw new Error('El archivo supera 15 MB.');
     if (String.fromCharCode.apply(null, bytes.slice(0, 5)) !== '%PDF-') throw new Error('Solo se aceptan archivos PDF.');
     let pdfId = doc.pdfId;
@@ -1428,6 +1441,8 @@ const LineasCaptura = (function () {
     _accesoriosDeInspeccion: accesoriosDeInspeccion_,
     // Para LineasFirmaRemota.gs (vistaPrevia): el mismo registro que arma generarPdf para la plantilla
     _registroPlantilla: registroPlantilla_,
+    // …y la misma imagen del patrón, con su marcador (PATRON en la inspección, CONTRASEÑA en la responsiva)
+    _patronPdf: (fila, esInspeccion) => ({ marcador: esInspeccion ? 'PATRON' : 'CONTRASEÑA', blob: patronDeFila_(fila, esInspeccion) }),
     // El documento en HTML de la fila (responsiva o la variante de su inspección): para la misma vista previa
     _documentoHtml: (fila, esInspeccion) => (esInspeccion ? documentoInspeccionHtml_(fila) : DOCUMENTO_HTML),
     /** Los valores del PDF en HTML (la comparación con los PDF reales, src/pruebas/PruebasPdfHtml.gs) */

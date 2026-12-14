@@ -74,7 +74,8 @@ test('Telefonía muestra sus módulos en orden y Gestión de Activos queda fuera
   // (29-sep) y Reasignaciones, Solicitud, Control de Cambios y Bitácora de Desechos (reunión con Líneas, 30-sep)
   // Correcciones de Líneas: módulo temporal (30-sep), después de Resguardos; se quita cuando Líneas termine
   // sistemas-lineas: accesos a sistemas externos (jorge, 2-oct), al final del grupo
-  const orden = ['panorama-lineas', 'lineas-telefonicas', 'resguardos-lineas', 'firmas-lineas', 'correcciones-lineas', 'accesorios-lineas', 'sistemas-lineas'];
+  // facturas-lineas (7-dic): qué facturas y adendums faltan, junto a Firmas pendientes (otra bandeja de seguimiento)
+  const orden = ['panorama-lineas', 'lineas-telefonicas', 'resguardos-lineas', 'firmas-lineas', 'facturas-lineas', 'correcciones-lineas', 'accesorios-lineas', 'sistemas-lineas'];
   const ocultos = ['cambios-lineas'];
   const retirados = ['reactivacion-lineas', 'reasignaciones-lineas', 'solicitud-lineas', 'bitacora-desechos'];
   const sinComentarios = lineas.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
@@ -221,7 +222,7 @@ test('el alta y edición de LINEAS TELEFONICAS sigue LINEAS TELEFONICAS_Form del
   const LineasUtil = new Function('LineasDatos', 'LineasArchivos', read('src/services/lineas/LineasUtil.gs') + '; return LineasUtil;')({}, {});
   const Reg = new Function('LineasRepo', 'CacheService', 'Utilities', 'SpreadsheetApp', 'Config', 'LineasUtil',
     reg + '; return LineasRegistros;')(
-    { CATALOGO: { tipos: ['EQUIPO', 'LINEA'], estatusLinea: ['USO', 'DISPONIBLE'], estatusEquipo: ['USO'] }, TIPOS_CON_EQUIPO: { 'EQUIPO': 'CELULAR', 'EQUIPO + SIM': 'CELULAR', 'MODEM': 'MODEM' } },
+    { CATALOGO: { tipos: ['EQUIPO', 'LINEA'], estatusLinea: ['USO', 'DISPONIBLE'], estatusEquipo: ['USO'] }, TIPOS_CON_EQUIPO: { 'EQUIPO': 'CELULAR', 'EQUIPO + SIM': 'CELULAR', 'MODEM': 'MODEM', 'BANDA ANCHA': 'BANDA_ANCHA', 'CAMARA': 'CAMARA' } },
     { getScriptCache: () => ({ get: () => '', put: () => {} }) },
     { formatDate: () => '2026-09-24' }, {}, {}, LineasUtil);
   const titulos = (els) => els.filter((e) => e.tipo === 'titulo').map((e) => e.texto);
@@ -242,10 +243,41 @@ test('el alta y edición de LINEAS TELEFONICAS sigue LINEAS TELEFONICAS_Form del
   assert.equal(campo(altaEquipo, 'TIPO').formula, 'TIPO_EQUIPO');
   const r = Reg._resolver(altaEquipo, {}, { NUCO: '12', EQUIPO: 'A15', RESPONSABLE: 'juan', 'ESTATUS EQUIPO': 'USO' }, ctx);
   assert.ok(r.errores.some((e) => /Nombre: ESCRIBIR EN MAYUSCULAS/.test(e)));
-  // En la edición NUCO y TIPO son fijos; el NUCO, a 4 dígitos
+  // En la edición NUCO es fijo; el NUCO, a 4 dígitos. El TIPO calculado deja su lugar al tipo de equipo, que se corrige
+  // (usuario, 30-nov): CELULAR, MODEM o CAMARA; en blanco toma el que dice su TIPO
   const edicion = Reg._elementos({ TIPO: 'EQUIPO', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false });
   assert.equal(campo(edicion, 'NUCO').valor, '0005');
-  assert.ok(campo(edicion, 'NUCO').soloLectura && campo(edicion, 'TIPO').soloLectura && campo(edicion, 'FOLIO').soloLectura);
+  assert.ok(campo(edicion, 'NUCO').soloLectura && campo(edicion, 'FOLIO').soloLectura && !campo(edicion, 'TIPO'));
+  // 1-dic: «solo deben salir» los cinco TIPOS; una CAMARA que ya existe conserva el suyo
+  assert.equal(campo(edicion, '_TIPO').control, 'lista');
+  assert.deepEqual([...campo(edicion, '_TIPO').opciones], ['EQUIPO', 'EQUIPO + SIM', 'EQUIPO + SIM BASICO', 'BANDA ANCHA', 'MODEM']);
+  assert.equal(campo(edicion, '_TIPO').valor, 'EQUIPO');
+  assert.equal(campo(Reg._elementos({ TIPO: 'BANDA ANCHA', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false }), '_TIPO').valor, 'BANDA ANCHA');
+  assert.deepEqual([...campo(Reg._elementos({ TIPO: 'CAMARA', NUCO: 5 }, {}, { correo: 'x@y.z' }, { nuevo: false }), '_TIPO').opciones].pop(), 'CAMARA');
+  assert.ok(!campo(edicion, 'TIPO DE EQUIPO'));
+  assert.deepEqual(campo(edicion, 'CONTRASEÑA MODEM').mostrar, { o: [{ campo: '_TIPO', igual: 'MODEM' }, { campo: '_TIPO', igual: 'BANDA ANCHA' }] });
+  // Al guardar: al tipo de equipo y al de su línea; lo imposible truena
+  const TC = Reg._tipoCorregido;
+  const conL = { TIPO: 'EQUIPO + SIM', 'NUMERO TELEFONO': '4421090805', 'TIPO DE LINEA': 'PLAN', 'ESTATUS LINEA': 'USO' };
+  assert.deepEqual(TC('EQUIPO + SIM', conL, {}), {});
+  assert.deepEqual(TC('EQUIPO + SIM BASICO', conL, {}), { 'TIPO DE LINEA': 'SIM BASICO' });
+  assert.deepEqual(TC('BANDA ANCHA', conL, {}), { 'TIPO DE EQUIPO': 'MODEM', 'TIPO DE LINEA': 'BANDA ANCHA' });
+  assert.deepEqual(TC('MODEM', conL, {}), { 'TIPO DE EQUIPO': 'MODEM' });
+  assert.deepEqual(TC('EQUIPO + SIM', { TIPO: 'BANDA ANCHA', 'NUMERO TELEFONO': '1', 'TIPO DE LINEA': 'BANDA ANCHA' }, {}), { 'TIPO DE EQUIPO': 'CELULAR', 'TIPO DE LINEA': 'PLAN' });
+  assert.throws(() => TC('EQUIPO', conL, {}), /EQUIPO es sin línea/);
+  const sinL = { TIPO: 'EQUIPO' };
+  assert.deepEqual(TC('MODEM', sinL, {}), { 'TIPO DE EQUIPO': 'MODEM' });
+  assert.throws(() => TC('EQUIPO + SIM', sinL, {}), /lleva línea/);
+  assert.deepEqual(TC('EQUIPO + SIM BASICO', sinL, { 'NUMERO TELEFONO': '4420000000' }), { 'TIPO DE LINEA': 'SIM BASICO' });
+  // El alta no lo trae: el TIPO sigue calculado
+  assert.ok(!campo(altaEquipo, '_TIPO'));
+  // La línea de un módem también puede ser BANDA ANCHA; la de un celular, no
+  const lineaModem = { TIPO: 'MODEM', 'NUMERO TELEFONO': '4421090805', 'TIPO DE LINEA': 'PLAN' };
+  assert.ok(campo(Reg._elementos(lineaModem, {}, { correo: 'x@y.z' }, Reg._contextoEdicion(lineaModem, 'LINEA')), 'TIPO DE LINEA').opciones.indexOf('BANDA ANCHA') >= 0);
+  const lineaCel = { TIPO: 'EQUIPO + SIM', 'NUMERO TELEFONO': '4421090805', 'TIPO DE LINEA': 'PLAN' };
+  assert.ok(campo(Reg._elementos(lineaCel, {}, { correo: 'x@y.z' }, Reg._contextoEdicion(lineaCel, 'LINEA')), 'TIPO DE LINEA').opciones.indexOf('BANDA ANCHA') < 0);
+  // A la hoja EQUIPOS, en su columna
+  assert.match(read('src/services/lineas/LineasEscritura.gs'), /'TIPO DE EQUIPO': 'TIPO DE EQUIPO' \};/);
   // Un equipo sin línea puede recibir una (número con sugerencias de las líneas); con línea, el número es texto
   assert.equal(campo(edicion, 'NUMERO TELEFONO').control, 'listaAbierta');
   assert.equal(campo(edicion, 'NUMERO TELEFONO').sugerencias, 'NUMEROS');
@@ -764,7 +796,7 @@ test('el índice de Líneas es una lista como las demás: copia sin PIN, huella 
   // La huella: el servidor la da aunque responda de su caché, y apiListaConHuella acepta el índice
   const repo = read('src/services/lineas/LineasRepo.gs');
   assert.match(repo, /function indice\(forzar\) \{\s+const inicio = Date\.now\(\);\s+huellaIndice_\(\);/);
-  assert.match(read('src/ClientApi.gs'), /LISTAS_CON_HUELLA_ = [^\n]*\|LineasIndice\)/);
+  assert.match(read('src/ClientApi.gs'), /LISTAS_CON_HUELLA_ = [^\n]*\|LineasIndice[|)]/);
   // Lo que llega distinto se vuelve a armar antes de repintar
   assert.match(lineas, /ev\.detail\.fn === 'apiLineasIndice' && memoria\.indice\) pedirIndice_\(\)/);
 });
@@ -1022,7 +1054,17 @@ test('experiencia de uso: menú en celular, ficha en pestañas y formularios por
   assert.doesNotMatch(index, /topbar-theme-toggle/);
   assert.doesNotMatch(movil, /shell-tema-panel/);
   assert.doesNotMatch(read('src/html/temporada.html'), /dm-interruptor/);
-  assert.match(read('src/html/temporada.html'), /return \{ aplicar, mensajesCarga, abrirOfrenda, opciones \};/);
+  // La temporada: un núcleo (cuál abrió el ADMIN, el engrane) y cada una en su archivo, registrada en él
+  const nucleo = read('src/html/temporada.html');
+  assert.match(nucleo, /return \{ registrar, servidor: actual, aplicarCuerpo, aplicar, opciones, mensajesCarga, pedirLetra \};/);
+  ['muertos', 'navidad'].forEach((t) => {
+    const f = read('src/html/temporada-' + t + '.html');
+    assert.match(f, new RegExp("Temporada\\.registrar\\('" + t + "', \\{"), t + ' se registra en el núcleo');
+    assert.doesNotMatch(f, /new MutationObserver\(\(registros\) => \{ revisarExitos/, t + ': la página la observa el núcleo, no cada temporada');
+    assert.doesNotMatch(f, /apiTemporadaGuardar/, t + ': abrirla para todos es del núcleo');
+    assert.ok(index.indexOf("include('html/temporada')") < index.indexOf("include('html/temporada-" + t + "')"), 'el núcleo va antes de ' + t);
+    assert.match(read('src/services/TemporadaService.gs'), new RegExp("VALIDAS = \\[[^\\]]*'" + t + "'"), t + ' es una temporada válida en el servidor');
+  });
   // El usuario y salir, al pie del menú lateral (13-oct): lleva a Mi perfil; ya no en la barra de arriba
   const pie = index.slice(index.indexOf('<nav id="sidebar"'), index.indexOf('</nav>'));
   assert.match(pie, /class="nav-item sidebar-usuario-tarjeta" data-view="mi-perfil"/);
@@ -1390,7 +1432,7 @@ test('NUCO siempre a 4 dígitos (tabla, ficha, bitácoras, historial y Excel)', 
   const repo = read('src/services/lineas/LineasRepo.gs');
   assert.match(repo, /if \(c === 'NUCO'\) return LineasUtil\.nucoVisible\(v\);/);
   assert.match(repo, /nuco: txt\(col\(f, 'NUCO'\)\) === null \? null : LineasUtil\.nucoVisible\(col\(f, 'NUCO'\)\),/);
-  assert.match(repo, /const CLAVE_INDICE = 'indice_telefonia_v15';/);
+  assert.match(repo, /const CLAVE_INDICE = 'indice_telefonia_v16';/);
   assert.match(read('src/services/lineas/LineasExportar.gs'), /return LineasUtil\.nucoVisible\(valor\);/);
 });
 
@@ -2866,8 +2908,10 @@ test('una vista que se puede apagar por proyecto (MODULOS_APAGADOS) se apaga tam
   const api = API;
   const llamadas = [...api.matchAll(/function (apiHelpdesk\w+)\([^)]*\) \{([^}]*)\}/g)];
   assert.ok(llamadas.length >= 9, 'encontró las llamadas de Help Desk (' + llamadas.length + ')');
+  // Directo o con exigirHelpdesk_ (api/Helpdesk.gs, 4-dic: además se le niega a un CLIENT), que lo revisa primero
+  assert.match(api, /function exigirHelpdesk_\(token\) \{\s+Config\.exigirEncendido\('helpdesk'\);/);
   const sinRevisar = llamadas
-    .filter((m) => !m[2].includes("Config.exigirEncendido('helpdesk')")).map((m) => m[1]);
+    .filter((m) => !m[2].includes("Config.exigirEncendido('helpdesk')") && !m[2].includes('exigirHelpdesk_(token)')).map((m) => m[1]);
   assert.deepEqual(sinRevisar, [], 'llamadas de Help Desk sin Config.exigirEncendido');
   assert.match(read('src/html/Index.html'), /<body data-apagados="<\?= apagados \?>"[ >]/, 'Index.html pasa la lista al menú');
   assert.ok(read('src/Router.gs').includes('template.apagados = JSON.stringify(Config.apagados())'), 'Router llena la lista');
@@ -3125,7 +3169,9 @@ test('Líneas: «Recargar datos» también vacía las hojas que la lectura guard
   const limpiar = lectura.slice(lectura.indexOf('  function limpiarCaches() {'), lectura.indexOf('  return {', lectura.indexOf('  function limpiarCaches() {')));
   assert.match(limpiar, /LineasRepo\.borrarCaches\(\);/);
   assert.match(limpiar, /nuevas\.map\(\(n\) => 'enc_' \+ n\)/);
-  assert.match(limpiar, /LineasDatos\.tocar\(\[HOJAS\.LINEAS, HOJAS\.EQUIPOS, HOJAS\.ASIGNACIONES, HOJAS\.ADENDUMS\]\);/);
+  // FACTURAS y CUENTAS también (7-dic): cargar.py las escribe con la API de Sheets y el sistema no se entera (Facturas y
+  // adendums, el cobro de Resguardos)
+  assert.match(limpiar, /LineasDatos\.tocar\(\[HOJAS\.LINEAS, HOJAS\.EQUIPOS, HOJAS\.ASIGNACIONES, HOJAS\.ADENDUMS, 'FACTURAS', 'CUENTAS'\]\);/);
   assert.match(lectura, /const nombres = \[HOJAS\.LINEAS, HOJAS\.EQUIPOS, HOJAS\.ASIGNACIONES, HOJAS\.ADENDUMS\];/,
     'si la lectura guarda otra hoja, «Recargar datos» también debe tocarla');
 });

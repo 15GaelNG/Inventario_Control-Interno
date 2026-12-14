@@ -48,7 +48,8 @@
  *                los lee quien tenga cualquier módulo de la familia, no solo este
  *   leenTambien  ['modulo', …]: otros módulos cuya pantalla se arma con esta lista (el Panorama de
  *                Vehículos con el resumen de Vehículos): listar / listarPor / buscarPorId también
- *                los dejan leer. Exportar (completo) sigue pidiendo el del módulo
+ *                los dejan leer (también si es de referencia: se suman a su familia). Exportar
+ *                (completo) sigue pidiendo el del módulo
  *   orden        { campo, desc } (como texto; las fechas ya van en ISO), { campo, numero: true },
  *                o una función (a, b) => …
  *   ultimosPrimero  el orden de la hoja al revés (bitácoras que solo crecen)
@@ -212,7 +213,8 @@ const HojaServicio = (function () {
    * pide el del módulo.
    */
   function leer_(def, token) {
-    if (def.referencia) return Permisos.puedeLeerFamilia(token, def.modulo);
+    // Una lista puede ser de referencia y además de otra pantalla (la de cajas: Arqueos y Gestión de Activos)
+    if (def.referencia) return Permisos.puedeLeerFamilia(token, def.modulo, def.leenTambien);
     if (def.leenTambien) return Permisos.puedeLeerAlguno(token, [def.modulo].concat(def.leenTambien));
     return Permisos.puedeLeer(token, def.modulo);
   }

@@ -95,9 +95,9 @@ const LineasResguardos = (function () {
   const NO_APLICA = 'NO APLICA';
   /**
    * Datos de la persona que quedan en blanco (reunión 30-sep: N/A; en blanco desde el 4-oct, usuario). Los PIN y la
-   * cuenta solo si tenían algo ("NO APLICA" por el TIPO se respeta).
+   * cuenta solo si tenían algo ("NO APLICA" por el TIPO se respeta). El ÁREA desde el 8-dic (se quedaba «CONTROL INTERNO»).
    */
-  const CAMPOS_PERSONA = ['RESPONSABLE', 'PUESTO', 'JEFE DIRECTO', 'DIRECTOR'];
+  const CAMPOS_PERSONA = ['RESPONSABLE', 'PUESTO', 'AREA', 'JEFE DIRECTO', 'DIRECTOR'];
   const CAMPOS_PERSONA_SI_HAY = ['PIN WHATSAPP', 'PIN EQUIPO', 'CUENTA GOOGLE'];
   const CAMPOS_BORRAR = ['PATRON'];
   const COLS_UBICACION = ['DEPARTAMENTO', 'SEDE', 'OFICINA / DESARROLLO'];
@@ -1737,7 +1737,98 @@ const LineasResguardos = (function () {
       fotos: Number(drive.fotos) || 0 };
   }
 
+  // ---------------- Lo guardado desde antes del panel (8-dic) ----------------
+
+  /** Quién «recibió» lo que ya estaba guardado cuando nació el panel (no lo recibió nadie desde el sistema). */
+  const RECIBIO_ANTES = 'YA ESTABA EN RESGUARDO';
+
+  /**
+   * Los equipos que están en RESGUARDO desde antes del panel (del AppSheet, o de hace un año) no tienen renglón, así que
+   * Pau no los ve ni puede entregarlos a Líneas (Jorge y Abi, 8-dic: «solo hacer que se reflejen igual»). Se les crea su
+   * renglón ya EN RESGUARDO: el equipo está en el almacén y no se vuelve a recibir, y el inventario no cambia. De paso, el
+   * ÁREA que les quedó de su última persona («CONTROL INTERNO») se deja en blanco, como el resto de sus datos.
+   * Solo lee si `aplicar` es falso. Lo que ya tiene su renglón abierto se salta: se puede correr otra vez.
+   * Lo que Pau ya entregó a Líneas desde el panel tampoco vuelve a entrar (su renglón ENTREGADO A LINEAS lo dice).
+   * Regresa { agregados, areas, entregados, otros, lineas }: `otros` cuenta los guardados con otro estatus (PARA VENTA…) que tampoco
+   * tienen renglón; esta carga no los toca.
+   */
+  function cargarGuardados(aplicar, usuario) {
+    const lineas = [];
+    const cuenta = { agregados: 0, areas: 0, entregados: 0, otros: {} };
+    const tocados = [];
+    const correr = () => {
+      if (aplicar) asegurarBandeja_();
+      const bandejaActual = LineasDatos.existeTabla(TAB) ? LineasDatos.leerTabla(TAB) : [];
+      const abiertos = abiertosPorRegistro_(bandejaActual);
+      // «Entregar a líneas» cierra el renglón y deja el equipo en RESGUARDO: ese ya pasó por el panel y no vuelve a entrar
+      const entregados = {};
+      bandejaActual.forEach((r) => { if (txt(r['ESTADO']) === ESTADO.ENTREGADO) entregados[txt(r['REGISTRO_ID'])] = true; });
+      const ahora = new Date();
+      const hoy = dia(ahora);
+      const nuevos = [];
+      const vistos = {};
+      LineasDatos.leerTabla(LineasRepo.TAB.LINEAS).forEach((f) => {
+        const id = txt(f['ID']);
+        const estatus = may(LineasUtil.col(f, 'ESTATUS EQUIPO'));
+        const tipo = may(LineasUtil.col(f, 'TIPO'));
+        if (!id || vistos[id] || !LineasRepo.TIPOS_CON_EQUIPO[tipo]) return;
+        vistos[id] = true;
+        const guardado = estatus === 'RESGUARDO';
+        const abierto = abiertoDe_(abiertos, f);
+        if (!guardado && !abierto) {
+          if (ESTATUS_EQUIPO_RESGUARDO.indexOf(estatus) >= 0) cuenta.otros[estatus] = (cuenta.otros[estatus] || 0) + 1;
+          return;
+        }
+        const nuco = LineasUtil.nucoVisible(LineasUtil.col(f, 'NUCO')) || '';
+        const area = txt(LineasUtil.col(f, 'AREA'));
+        // El área de lo guardado (en el panel o en RESGUARDO) queda en blanco
+        if (area) {
+          cuenta.areas++;
+          lineas.push((aplicar ? '✓' : '→') + ' NUCO ' + nuco + ': ÁREA «' + area + '» → en blanco');
+          if (aplicar) {
+            const r = LineasRepo.guardarCambiosRegistro(f, { 'AREA': '' }, usuario, ahora);
+            LineasRepo.registrarMovimiento('EDICION', { motivo: 'Está guardado: el área de su última persona queda en blanco', ticket: '' }, usuario, ahora, {
+              refs: [id].concat(r.refs || []), nuco: LineasUtil.col(f, 'NUCO'), numero: '', antes: { area: area }, despues: { area: '' },
+              detalle: { idsCambios: r.idsCambios, cambios: r.campos, lote: true },
+            });
+            tocados.push(id);
+          }
+        }
+        if (abierto || !guardado) return;
+        if (LineasDatos.idsDeFila(f).some((k) => entregados[txt(k)])) {
+          cuenta.entregados++;
+          lineas.push('= NUCO ' + nuco + ': ya se entregó a Líneas desde el panel; no vuelve a entrar');
+          return;
+        }
+        const reg = LineasRepo.convertirRegistro(f);
+        const tieneLinea = !!(reg && reg.linea);
+        const numero = tieneLinea ? txt(LineasUtil.col(f, 'NUMERO TELEFONO')) : '';
+        cuenta.agregados++;
+        lineas.push((aplicar ? '✓' : '→') + ' NUCO ' + nuco + ' (' + tipo + (numero ? ', línea ' + numero : ', sin línea') + '): al panel, EN RESGUARDO');
+        nuevos.push({
+          'FECHA': ahora, 'REGISTRO_ID': id, 'NUCO': nuco, 'NUMERO': numero, 'LINEA_AL_MANDAR': numero,
+          'ID_LINEA_AL_MANDAR': tieneLinea ? txt(LineasUtil.col(f, 'ID LINEA')) : '',
+          'TIPO': tipo, 'MODELO': txt(LineasUtil.col(f, 'EQUIPO')), 'IMEI': txt(LineasUtil.col(f, 'IMEI')),
+          'COMPANIA': tieneLinea ? txt(LineasUtil.col(f, 'COMPAÑIA')) : '', 'ACCESORIOS': txt(LineasUtil.col(f, 'ACCESORIOS')),
+          'RAZON_SOCIAL': tieneLinea ? txt(LineasUtil.col(f, 'RAZON SOCIAL')) : '', 'FIN_PLAN': tieneLinea ? vigencia_(LineasUtil.col(f, 'FIN PLAN'), hoy).fin : '',
+          'ESTATUS_EQUIPO': estatus, 'ESTATUS_LINEA': tieneLinea ? may(LineasUtil.col(f, 'ESTATUS LINEA')) : '',
+          'DEPARTAMENTO': txt(LineasUtil.col(f, 'DEPARTAMENTO')), 'SEDE': txt(LineasUtil.col(f, 'SEDE')), 'OFICINA': txt(LineasUtil.col(f, 'OFICINA / DESARROLLO')),
+          'COMENTARIO': 'Ya estaba en resguardo antes del panel; se agregó para poder entregarlo a Líneas.', 'MOTIVO': 'Carga de lo ya guardado',
+          'SOLICITO_CORREO': usuario.correo, 'SOLICITO_NOMBRE': usuario.nombre,
+          'ESTADO': ESTADO.RESGUARDO, 'RECIBIDO_EN': ahora, 'RECIBIO': RECIBIO_ANTES, 'CANCELACION': '', 'ASESOR': '', 'MOTIVO_CANCELACION': '',
+          'MOVIMIENTO_ID': '', 'ACTUALIZADO_EN': ahora, 'ID_INSPECCION': '',
+        });
+        tocados.push(id);
+      });
+      if (aplicar && nuevos.length) LineasDatos.agregarFilas(TAB, nuevos);
+    };
+    if (aplicar) LineasDatos.conCandado(correr); else correr();
+    if (aplicar && tocados.length) LineasRepo.refrescarIndice(tocados.filter((x, i, a) => a.indexOf(x) === i));
+    return { agregados: cuenta.agregados, areas: cuenta.areas, entregados: cuenta.entregados, otros: cuenta.otros, lineas: lineas };
+  }
+
   return {
+    cargarGuardados, RECIBIO_ANTES,
     inspeccionDe, formulario, mandar, mandarCancelacion, lineaVencida, registrarCancelacionDirecta, bandeja, recibir, entregar, vendido, donado, desechado, faseCancelacion, confirmarCancelacion,
     vistaCarta, cartaEnviada, filasParaCarta,
     retirarCancelacion, vistaRetirar, vistaQuitar, quitarDelPanel, abiertosPorEquipo, abiertosParaLote, estatusEnPanel, enPanel, porRecibirEnPanel, POR_RECIBIR, cancelacionDe, exigirSinCancelacion, puedeAprobar, asesorPara,

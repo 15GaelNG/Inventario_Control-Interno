@@ -1,0 +1,1605 @@
+<style>
+  /* ============ Temporada: Navidad e invierno ============
+     Un ADMIN la abre para todos desde el engrane (el núcleo, html/temporada.html; TemporadaService.gs
+     la guarda y Router.gs la pone en <body data-temporada="navidad">). Mientras está abierta, cada
+     quien tiene su sección en el panel de Apariencia: verla o no, cómo se portan las luces (fijas,
+     titilan, en ola), de colores o cálidas, cuánta nieve y qué tan rápido, destellos al guardar (en
+     su navegador). Todo vive bajo body[data-temporada="navidad"]: apagada, nada de esto aplica.
+     Paleta "medianoche y champán": marino profundo, verde pino, rojo nochebuena y dorado.
+     Dónde se ve:
+       login     noche de invierno con aurora, estrella de Belén, pueblito nevado con las ventanas
+                 encendidas, una nochebuena dorada, nieve en tres profundidades y dos tiras de luces
+                 que se mecen con el mouse
+       carga     tira de luces, nieve y un arbolito que titila
+       barra     tira de foquitos bajo la barra, se mecen con el mouse
+       menú      cielo de invierno y una tira de luces en la orilla con su interruptor (arriba del
+                 usuario): cada clic cambia el patrón, de lo aleatorio a apagadas; estrella en lo activo
+       avatar    gorro navideño
+       Inicio    franja con luces, nieve, cuenta regresiva y "Nuestro árbol" de buenos deseos
+       contenido nieve ligera de vez en cuando
+       tablas    un copo cuando están vacías
+       guardar   copos y destellos dorados salen del aviso de "guardado"
+     Las tablas, formularios y colores de estado (error, éxito) no se tocan.
+     Los dibujos se arman en el script de abajo (SVG), sin imágenes externas. */
+  :root {
+    --nv-noche: #0a1730;
+    --nv-pino: #1d5c42;
+    --nv-rojo: #c8283c;
+    --nv-oro: #e2c27a;
+    --nv-champan: #f1dca7;
+    --nv-letra: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --nv-copo-color: #a9c8e8;
+    /* El script lo lee para saber si la persona pidió "reducir movimiento" (sin matchMedia) */
+    --nv-movimiento: 1;
+  }
+  :root[data-theme="dark"] { --nv-copo-color: #eef6ff; }
+
+  /* ---------- Los foquitos ----------
+     Cada foco es un <g class="nv-foco nv-cK"> con su halo, el vidrio apagado y la luz encima: lo
+     que titila es la luz y el halo. El color sale de variables (--nv-c la luz, --nv-v el vidrio),
+     así "Cálidas" o "De colores" es solo CSS. */
+  .nv-c0 { --nv-c: #ff4d5e; --nv-v: #7d1522; }
+  .nv-c1 { --nv-c: #ffcf4a; --nv-v: #7f5c12; }
+  .nv-c2 { --nv-c: #45e08f; --nv-v: #125a37; }
+  .nv-c3 { --nv-c: #52bdff; --nv-v: #154680; }
+  .nv-c4 { --nv-c: #ff7ad1; --nv-v: #7c1f5a; }
+  :root[data-nv-colores="calidas"] .nv-c0, :root[data-nv-colores="calidas"] .nv-c3 { --nv-c: #ffd9a0; --nv-v: #6a522e; }
+  :root[data-nv-colores="calidas"] .nv-c1, :root[data-nv-colores="calidas"] .nv-c4 { --nv-c: #ffe7bd; --nv-v: #6f5a3a; }
+  :root[data-nv-colores="calidas"] .nv-c2 { --nv-c: #ffcf86; --nv-v: #664a22; }
+
+  :root[data-nv-luces="titilar"] .nv-foco > .nv-halo,
+  :root[data-nv-luces="titilar"] .nv-foco > .nv-luz { animation: nvTitilar var(--d, 3s) ease-in-out var(--r, 0s) infinite; }
+  /* La ola: cada foco un poco después que el anterior (el -60s solo la pone en marcha desde el inicio) */
+  :root[data-nv-luces="ola"] .nv-foco > .nv-halo,
+  :root[data-nv-luces="ola"] .nv-foco > .nv-luz { animation: nvOla 2.8s ease-in-out calc(var(--n, 0) * .16s - 60s) infinite; }
+  @keyframes nvTitilar {
+    0%, 100% { opacity: 1; }
+    42% { opacity: 1; }
+    52% { opacity: .28; }
+    64% { opacity: .9; }
+    74% { opacity: .55; }
+  }
+  @keyframes nvOla { 0%, 100% { opacity: .22; } 30%, 50% { opacity: 1; } }
+
+  .nv-guirnalda { overflow: hidden; pointer-events: none; }
+  .nv-guirnalda svg { display: block; }
+  .nv-cable { fill: none; stroke: #1d3a2a; stroke-width: 1.1; }
+  .nv-cable-torzal { fill: none; stroke: #4d7a5e; stroke-width: .6; stroke-dasharray: 1.6 1.6; }
+  :root[data-theme="dark"] .nv-cable, .nv-guirnalda-clara .nv-cable { stroke: #6f9a80; }
+  :root[data-theme="dark"] .nv-cable-torzal, .nv-guirnalda-clara .nv-cable-torzal { stroke: #a9c9b4; }
+
+  /* Bajo la barra de arriba, flotando ENCIMA del contenido y sin clics (como el papel picado de
+     Día de Muertos): la barra pierde su margen y el contenido lo gana como relleno. */
+  body[data-temporada="navidad"] .topbar { position: relative; margin-bottom: 0; }
+  body[data-temporada="navidad"] #view-container { padding-top: 40px; }
+  .nv-barra-luces { position: absolute; left: 0; right: 0; top: calc(100% - 3px); height: 32px; z-index: 5; }
+
+  /* ---------- Menú: cielo de invierno, la tira de luces y su interruptor ---------- */
+  body[data-temporada="navidad"] #sidebar {
+    background:
+      var(--nv-cielo-menu) left top / 308px auto repeat-y,
+      radial-gradient(130% 20% at 50% 100%, rgba(220, 236, 255, .16), transparent 70%),
+      radial-gradient(90% 30% at 80% 0%, rgba(82, 189, 255, .14), transparent 70%),
+      linear-gradient(180deg, #07122a 0%, #0b1b38 28%, #0f2747 58%, #12304f 84%, #173852 100%);
+  }
+  /* La tira de la orilla del menú llega hasta su interruptor (arriba del usuario; el script pone
+     dónde termina). Tiene su propio patrón, el que elige el interruptor: lo de las demás luces
+     (Apariencia → Luces) no le aplica. Con #sidebar gana a esas reglas sin !important. */
+  .nv-menu-luces { position: absolute; top: 0; bottom: 0; right: 0; width: 24px; z-index: 1; pointer-events: none; overflow: hidden; }
+  .nv-menu-luces svg { display: block; }
+  #sidebar .nv-menu-luces .nv-foco { transition: opacity .3s ease; }
+  #sidebar .nv-menu-luces .nv-foco > .nv-halo, #sidebar .nv-menu-luces .nv-foco > .nv-luz { animation: none; transition: opacity .3s ease; }
+  #sidebar .nv-menu-luces[data-patron="titilar"] .nv-foco > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="titilar"] .nv-foco > .nv-luz { animation: nvTitilar var(--d, 3s) ease-in-out var(--r, 0s) infinite; }
+  /* En cascada: baja de foco en foco */
+  #sidebar .nv-menu-luces[data-patron="ola"] .nv-foco > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="ola"] .nv-foco > .nv-luz { animation: nvOla 2.4s ease-in-out calc(var(--n, 0) * .14s - 60s) infinite; }
+  /* Alternadas: los pares y los nones se turnan */
+  #sidebar .nv-menu-luces[data-patron="alterna"] .nv-foco > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="alterna"] .nv-foco > .nv-luz { animation: nvAlterna 1.6s steps(1) infinite; }
+  #sidebar .nv-menu-luces[data-patron="alterna"] g.nv-foco:nth-of-type(2n) > .nv-halo,
+  #sidebar .nv-menu-luces[data-patron="alterna"] g.nv-foco:nth-of-type(2n) > .nv-luz { animation-delay: -.8s; }
+  @keyframes nvAlterna { 0% { opacity: 1; } 50% { opacity: .14; } }
+  /* Apagado: un foco suelto (Aleatorias) o todos (Apagadas) */
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado > .nv-halo, #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco > .nv-halo { opacity: 0; }
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado > .nv-luz, #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco > .nv-luz { opacity: .14; }
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado, #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco { opacity: .55; }
+  #sidebar .nv-menu-luces .nv-foco.nv-apagado > .nv-vidrio,
+  #sidebar .nv-menu-luces[data-patron="apagadas"] .nv-foco > .nv-vidrio { filter: saturate(.3) brightness(.75); }
+
+  /* El interruptor: una cajita con su palanca y un LED, donde se enchufa el cable */
+  .nv-interruptor {
+    position: absolute; right: 3px; z-index: 2; width: 18px; height: 26px; padding: 0; border: 0; border-radius: var(--radio-xs);
+    background: transparent; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
+  }
+  .nv-interruptor svg { display: block; width: 100%; height: 100%; }
+  .nv-interruptor:hover { filter: drop-shadow(0 0 5px rgba(255, 214, 120, .55)) drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+  .nv-interruptor:focus-visible { outline: 2px solid var(--nv-oro); outline-offset: 2px; }
+  .nv-palanca { transition: transform .2s ease; }
+  .nv-interruptor[data-encendido="no"] .nv-palanca { transform: translateY(5px); }
+  .nv-interruptor.nv-presionado .nv-palanca-cara { animation: nvPresion .28s ease; }
+  @keyframes nvPresion { 40% { transform: scaleY(.6); } }
+  .nv-palanca-cara { transform-box: fill-box; transform-origin: center; }
+  .nv-led { transition: fill .2s ease; }
+  .nv-interruptor[data-encendido="si"] .nv-led { fill: #45e08f; filter: drop-shadow(0 0 2px #45e08f); }
+  .nv-interruptor[data-encendido="no"] .nv-led { fill: #7d1522; }
+  /* El nombre del patrón, en un globito a la izquierda por un momento */
+  .nv-interruptor-aviso {
+    position: absolute; right: 26px; z-index: 3; padding: 4px 9px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+    background: rgba(6, 16, 36, .94); border: 1px solid rgba(226, 194, 122, .55); color: var(--nv-champan);
+    font-size: var(--texto-xs); font-weight: 600; opacity: 0; transform: translateX(6px); transition: opacity .2s ease, transform .2s ease;
+  }
+  .nv-interruptor-aviso.nv-visible { opacity: 1; transform: none; }
+  .nv-menu-nieve { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; --caida: 100vh; }
+  /* Una estrella en lo activo */
+  body[data-temporada="navidad"] .nav-item.active,
+  body[data-temporada="navidad"] .nav-subitem.active { position: relative; padding-right: 44px; }
+  body[data-temporada="navidad"] .nav-item.active::after,
+  body[data-temporada="navidad"] .nav-subitem.active::after {
+    content: ''; position: absolute; right: 28px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px;
+    background: radial-gradient(circle at 50% 45%, #fffbe8 0 18%, #ffe08a 45%, #e2b443 100%);
+    clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    filter: drop-shadow(0 0 4px rgba(255, 214, 120, .95));
+    animation: nvBrilloEstrella 3s ease-in-out infinite;
+  }
+  @keyframes nvBrilloEstrella { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.18) rotate(12deg); } }
+  body[data-temporada="navidad"] .nav-item.active .nav-icon { filter: drop-shadow(0 0 5px rgba(255, 224, 150, .8)); }
+  body[data-temporada="navidad"] #sidebar.collapsed .nav-item.active { padding-right: 10px; }
+  body[data-temporada="navidad"] #sidebar.collapsed .nav-item.active::after { display: none; }
+
+  /* ---------- Gorro navideño sobre el avatar (al pie del menú) ---------- */
+  body[data-temporada="navidad"] #user-avatar { position: relative; display: inline-flex; }
+  body[data-temporada="navidad"] #user-avatar::after {
+    content: ''; position: absolute; left: 50%; top: -13px; width: 31px; height: 23px; transform: translateX(-60%) rotate(-14deg);
+    background: var(--nv-gorro) center / contain no-repeat; pointer-events: none;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .3));
+  }
+
+  /* ---------- Sus opciones, en el panel de Apariencia ---------- */
+  .nv-panel { font-size: var(--texto-s); }
+  .nv-panel-titulo { display: flex; align-items: center; gap: 8px; }
+  .nv-panel-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; cursor: pointer; }
+  .nv-panel-rango { display: block; padding: 7px 0; }
+  .nv-panel-rango > span, .nv-panel-grupo > span { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  .nv-panel-rango b { font-weight: 600; color: var(--color-text-muted); }
+  .nv-panel input[type="range"] { width: 100%; margin: 0; padding: 0; border: none; background: transparent; }
+  .nv-panel input { accent-color: var(--nv-rojo); }
+  .nv-panel input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+  .nv-panel-grupo { padding: 7px 0; }
+  .nv-segmento { display: flex; padding: 3px; gap: 3px; border-radius: var(--radio-l); background: var(--color-bg); border: 1px solid var(--color-border); }
+  .nv-segmento button {
+    flex: 1; min-width: 0; padding: 5px 4px; border: 0; border-radius: var(--radio-m); background: transparent;
+    color: var(--color-text-muted); font-size: var(--texto-xs); font-weight: 600; cursor: pointer;
+  }
+  .nv-segmento button[aria-checked="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 3px rgba(6, 38, 58, .18); }
+  .nv-panel-opciones { border-top: 1px solid var(--color-border); margin-top: 4px; padding-top: 4px; }
+  .nv-panel-opciones[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+  .nv-panel-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-border); }
+  .nv-panel-nota { color: var(--color-text-muted); font-size: var(--texto-s); margin: 0; }
+  .nv-panel-enlace {
+    background: transparent; border: none; padding: 4px 6px; color: var(--color-primary-texto); font-size: var(--texto-s); font-weight: 600;
+    cursor: pointer; border-radius: var(--radio-s); flex-shrink: 0;
+  }
+  :root[data-theme="dark"] .nv-panel-enlace { color: var(--color-accent); }
+  .nv-panel-enlace:hover { background: var(--color-bg); }
+  .nv-nochebuena-mini { width: 20px; height: 20px; flex-shrink: 0; background: var(--nv-nochebuena) center / contain no-repeat; }
+
+  /* ---------- Cielo: estrellas que titilan ---------- */
+  .nv-estrellas { position: absolute; inset: 0; pointer-events: none; }
+  .nv-estrella {
+    position: absolute; width: var(--tam); height: var(--tam); border-radius: 50%; background: #f2f8ff;
+    box-shadow: 0 0 6px 1px rgba(214, 232, 255, .7); opacity: .35;
+    animation: nvTitilarEstrella var(--dur) ease-in-out var(--retraso) infinite alternate;
+  }
+  @keyframes nvTitilarEstrella { from { opacity: .15; transform: scale(.7); } to { opacity: .95; transform: scale(1); } }
+
+  /* ---------- Nieve (CSS): copos en tres tamaños, los grandes desenfocados como en una foto ---------- */
+  .nv-nieve { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --caida: 105vh; }
+  .nv-copo {
+    position: absolute; top: -16px; width: var(--tam); height: var(--tam); border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, #fff 0 38%, rgba(255, 255, 255, .55) 58%, rgba(255, 255, 255, 0) 72%);
+    animation: nvNevar calc(var(--dur) * var(--nv-vel, 1)) linear calc(var(--retraso) * var(--nv-vel, 1)) infinite;
+  }
+  .nv-copo.nv-borroso { filter: blur(1.2px); }
+  .nv-copo.nv-cristal { border-radius: 0; background: var(--nv-cristal) center / contain no-repeat; }
+  @keyframes nvNevar {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    8%   { opacity: var(--op); }
+    25%  { transform: translate3d(var(--vaiven), calc(var(--caida) * .25), 0) rotate(calc(var(--giro) * .25)); }
+    50%  { transform: translate3d(0, calc(var(--caida) * .5), 0) rotate(calc(var(--giro) * .5)); }
+    75%  { transform: translate3d(calc(var(--vaiven) * -1), calc(var(--caida) * .75), 0) rotate(calc(var(--giro) * .75)); }
+    92%  { opacity: var(--op); }
+    100% { transform: translate3d(0, var(--caida), 0) rotate(var(--giro)); opacity: 0; }
+  }
+  :root[data-nv-nieve="0"] .nv-nieve { display: none; }
+
+  /* Nieve ligera sobre el contenido (la mueve el script): color de hielo en modo claro, blanca en oscuro */
+  .nv-nevada { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+  .nv-nevada span {
+    position: absolute; top: -18px; width: var(--tam); height: var(--tam); opacity: 0; border-radius: 50%;
+    background: radial-gradient(circle, var(--nv-copo-color) 0 40%, transparent 70%);
+  }
+  .nv-nevada span.nv-cristal, .nv-rafaga span.nv-cristal {
+    border-radius: 0; background: var(--nv-copo-color);
+    -webkit-mask: var(--nv-cristal) center / contain no-repeat; mask: var(--nv-cristal) center / contain no-repeat;
+  }
+  :root:not([data-theme="dark"]) .nv-nevada span { filter: drop-shadow(0 0 1px rgba(40, 80, 130, .35)); }
+
+  /* Copos y destellos que salen del aviso de "guardado" (los mueve el script) */
+  .nv-rafaga { position: fixed; inset: 0; pointer-events: none; z-index: 10000; overflow: hidden; }
+  .nv-rafaga span { position: absolute; width: 12px; height: 12px; }
+  .nv-rafaga span.nv-chispa { background: var(--nv-chispa) center / contain no-repeat; filter: drop-shadow(0 0 3px rgba(255, 210, 110, .9)); }
+
+  /* ---------- Login ---------- */
+  .nv-login { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  /* Tinte de noche de invierno: marino arriba, y abajo el resplandor frío de la nieve */
+  .nv-login-noche {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 84% 16%, rgba(255, 236, 180, .16), transparent 34%),
+      linear-gradient(180deg, rgba(7, 18, 42, .82) 0%, rgba(10, 28, 58, .5) 42%, rgba(12, 40, 66, .18) 70%, rgba(12, 40, 66, 0) 100%);
+  }
+  /* La aurora: dos velos de luz que se mueven muy despacio */
+  .nv-aurora { position: absolute; left: -10%; right: -10%; top: 0; height: 55%; opacity: .9; mix-blend-mode: screen; }
+  .nv-aurora span { position: absolute; border-radius: 50%; filter: blur(42px); }
+  .nv-aurora span:nth-child(1) {
+    left: 8%; top: 6%; width: 58%; height: 38%; background: radial-gradient(ellipse, rgba(69, 224, 160, .30), transparent 70%);
+    animation: nvAurora 22s ease-in-out infinite alternate;
+  }
+  .nv-aurora span:nth-child(2) {
+    left: 38%; top: 0; width: 52%; height: 34%; background: radial-gradient(ellipse, rgba(82, 160, 255, .26), transparent 70%);
+    animation: nvAurora 28s ease-in-out -9s infinite alternate-reverse;
+  }
+  @keyframes nvAurora { from { transform: translateX(-6%) skewX(-8deg); } to { transform: translateX(8%) skewX(6deg) scaleY(1.15); } }
+  .nv-login .nv-estrellas { bottom: 50%; }
+  .nv-login-estrella { position: absolute; right: 11%; top: 74px; width: 118px; height: 118px; }
+  .nv-login-estrella svg { display: block; width: 100%; height: 100%; animation: nvLatido 5s ease-in-out infinite; }
+  @keyframes nvLatido { 0%, 100% { transform: scale(.94); opacity: .82; } 50% { transform: scale(1.06); opacity: 1; } }
+  .nv-login-nochebuena {
+    position: absolute; right: 4%; top: 50%; width: min(30%, 270px); transform: translateY(-46%) rotate(-8deg);
+    color: var(--nv-oro); opacity: .2; filter: drop-shadow(0 0 12px rgba(226, 194, 122, .35));
+  }
+  .nv-login-nochebuena svg { display: block; width: 100%; height: auto; }
+  .nv-login-paisaje { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; min-height: 150px; }
+  .nv-login-paisaje svg { display: block; width: 100%; height: 100%; }
+  .nv-ventana { animation: nvVentana 7s ease-in-out infinite; }
+  @keyframes nvVentana { 0%, 100% { opacity: 1; } 46% { opacity: .78; } 52% { opacity: 1; } 80% { opacity: .9; } }
+  .nv-humo { animation: nvHumo 6s ease-in-out infinite; }
+  @keyframes nvHumo { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: .5; transform: translateY(-3px); } }
+  .nv-login-luces { position: absolute; left: 0; right: 0; top: 0; height: 58px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .25)); }
+  .nv-login-luces-atras { position: absolute; left: 0; right: 0; top: 22px; height: 38px; opacity: .7; }
+  body[data-temporada="navidad"] .login-hero-content { padding-top: 84px; }
+  body[data-temporada="navidad"] .login-hero-title {
+    font-family: var(--nv-letra); font-weight: 600; font-size: 38px; line-height: 1.15; letter-spacing: -.4px;
+    font-variation-settings: 'opsz' 96, 'SOFT' 50;
+  }
+  .nv-login-pill {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px;
+    padding: 6px 14px 6px 8px; border-radius: 999px;
+    background: rgba(10, 23, 48, .5); backdrop-filter: blur(6px);
+    border: 1px solid rgba(226, 194, 122, .5);
+    color: var(--nv-champan); font-size: var(--texto-s); font-weight: 600; letter-spacing: .4px;
+  }
+  /* Las tarjetas de los módulos quedan sobre la nieve: vidrio oscuro para que se lean */
+  body[data-temporada="navidad"] .login-feature {
+    position: relative; background: rgba(10, 23, 48, .58); border-color: rgba(226, 194, 122, .32);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  /* La rayita bajo "Iniciar sesión": rojo, dorado y verde */
+  body[data-temporada="navidad"] .login-divider {
+    width: 70px; background: linear-gradient(90deg, var(--nv-rojo) 0 33%, var(--nv-oro) 33% 66%, #2e9d62 66% 100%);
+  }
+
+  /* ---------- Pantalla de carga ---------- */
+  body[data-temporada="navidad"] #loading-screen {
+    background:
+      radial-gradient(circle at 50% 64%, rgba(255, 207, 74, .14), transparent 36%),
+      radial-gradient(circle at 30% 18%, #13305a 0%, #0a1a36 58%, #06101f 100%);
+  }
+  .nv-carga-luces { position: absolute; left: 0; right: 0; top: 0; height: 46px; }
+  body[data-temporada="navidad"] .loading-badge {
+    box-shadow: 0 0 0 1px rgba(226, 194, 122, .3), 0 0 64px rgba(255, 207, 74, .3), var(--shadow-lg);
+  }
+  .nv-arbolito { display: flex; justify-content: center; margin-top: 30px; }
+  .nv-arbolito svg { display: block; width: 96px; height: 117px; overflow: visible; }
+  body[data-temporada="navidad"] .loading-bar-fill { background: linear-gradient(90deg, var(--nv-rojo), var(--nv-oro), #2e9d62); }
+
+  /* ---------- Inicio: la franja ---------- */
+  .nv-banner {
+    position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px;
+    margin: 0 0 18px; padding: 28px 14px 14px 16px; border-radius: var(--radio-xl);
+    background:
+      radial-gradient(ellipse at 18% 120%, rgba(255, 207, 74, .16), transparent 45%),
+      linear-gradient(105deg, var(--nv-noche) 0%, #10284a 42%, #123a3c 78%, #14432f 100%);
+    border: 1px solid rgba(226, 194, 122, .38); box-shadow: var(--shadow); color: #fff;
+  }
+  .nv-banner .nv-nieve { --caida: 170px; z-index: 0; }
+  .nv-banner-luces { position: absolute; left: 0; right: 0; top: 0; height: 26px; z-index: 1; }
+  .nv-banner-colina {
+    position: absolute; right: 0; bottom: 0; width: 300px; height: 52px; pointer-events: none; z-index: 0;
+    background: var(--nv-colina) right bottom / auto 52px no-repeat; opacity: .9;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%);
+  }
+  .nv-banner-flor {
+    position: relative; z-index: 1; flex-shrink: 0; width: 42px; height: 42px; background: var(--nv-nochebuena) center / contain no-repeat;
+    filter: drop-shadow(0 0 10px rgba(255, 90, 90, .35));
+  }
+  .nv-banner-texto { position: relative; z-index: 1; min-width: 0; margin-right: auto; }
+  .nv-banner-texto strong {
+    display: block; color: var(--nv-champan); font-family: var(--nv-letra); font-size: var(--texto-l); font-weight: 600; letter-spacing: .1px;
+    font-variation-settings: 'opsz' 48, 'SOFT' 50;
+  }
+  .nv-banner-texto span { display: block; color: rgba(255, 255, 255, .8); font-size: var(--texto-s); margin-top: 2px; }
+  .nv-banner-arbol {
+    position: relative; z-index: 1; flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px 7px 10px; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(180deg, #1a3a5c, #102a45); border: 1px solid rgba(226, 194, 122, .65); color: var(--nv-champan);
+    box-shadow: 0 0 0 4px rgba(10, 23, 48, .7), 0 4px 14px rgba(0, 0, 0, .3);
+    font-size: var(--texto-s); font-weight: 600; white-space: nowrap;
+    transition: background .2s ease, transform .2s ease;
+  }
+  .nv-banner-arbol:hover { background: linear-gradient(180deg, #224a72, #15375a); transform: translateY(-1px); }
+  .nv-banner-arbol b { color: #fff; font-weight: 700; }
+  .nv-mini-esfera {
+    position: relative; width: 13px; height: 13px; margin-top: 3px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 32%, var(--e1, #ff9aa5), var(--e2, #d62839) 50%, var(--e3, #7d0f1c));
+  }
+  .nv-mini-esfera::before {
+    content: ''; position: absolute; left: 50%; top: -3px; width: 5px; height: 3px; margin-left: -2.5px; border-radius: 1px;
+    background: linear-gradient(90deg, #b8963f, #f3dc9a, #b8963f);
+  }
+  .nv-banner-cerrar {
+    position: relative; z-index: 1; flex-shrink: 0; width: 28px; height: 28px; padding: 0; border-radius: 999px;
+    background: transparent; border: 0; color: rgba(255, 255, 255, .6); font-size: var(--texto-xl); line-height: 1; cursor: pointer;
+  }
+  .nv-banner-cerrar:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+  /* Los colores de las esferas (árbol, chips, botones de color) */
+  .nv-e-rojo { --e1: #ff9aa5; --e2: #d62839; --e3: #6e0d19; }
+  .nv-e-oro { --e1: #fff0b8; --e2: #e0b143; --e3: #7c5a10; }
+  .nv-e-verde { --e1: #9cf0c0; --e2: #2e9d62; --e3: #0f4a2b; }
+  .nv-e-azul { --e1: #b7d8ff; --e2: #3a7bd5; --e3: #143670; }
+  .nv-e-plata { --e1: #ffffff; --e2: #c3cdd9; --e3: #6c7888; }
+  .nv-e-rosa { --e1: #ffc4df; --e2: #e05a9b; --e3: #7b1b48; }
+
+  /* ---------- Nuestro árbol (ventana) ---------- */
+  .nv-arbol.modal-card {
+    position: relative; overflow-x: hidden; overflow-y: auto; max-width: 560px; padding: 50px 26px 22px; color: #eef4ff;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(255, 207, 74, .14), transparent 52%),
+      linear-gradient(180deg, var(--nv-noche) 0%, #0e2242 50%, #123050 100%);
+    border: 1px solid rgba(226, 194, 122, .38);
+  }
+  .nv-arbol .nv-nieve { --caida: 760px; }
+  .nv-arbol-luces { position: absolute; left: 0; right: 0; top: 0; height: 34px; }
+  .nv-arbol-cerrar {
+    position: absolute; right: 10px; top: 36px; z-index: 2; width: 30px; height: 30px; padding: 0; border-radius: 999px;
+    border: 0; background: transparent; color: rgba(255, 255, 255, .7); font-size: var(--texto-xl); line-height: 1; cursor: pointer;
+  }
+  .nv-arbol-cerrar:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  .nv-arbol h3 {
+    position: relative; margin: 0; text-align: center; color: var(--nv-champan);
+    font-family: var(--nv-letra); font-size: var(--texto-2xl); font-weight: 600; font-variation-settings: 'opsz' 96, 'SOFT' 50;
+  }
+  .nv-arbol-sub { position: relative; margin: 6px auto 0; max-width: 420px; text-align: center; font-size: var(--texto-s); line-height: 1.5; color: rgba(238, 244, 255, .75); }
+  .nv-arbol-escena { position: relative; width: min(100%, 330px); margin: 8px auto 0; }
+  .nv-arbol-escena svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .nv-rayos { animation: nvGirar 40s linear infinite; }
+  @keyframes nvGirar { to { transform: rotate(360deg); } }
+  .nv-estrella-cima { animation: nvLatido 4s ease-in-out infinite; }
+  .nv-esfera-cuerpo { transform-origin: 0 -11px; transition: scale .2s ease; cursor: default; }
+  .nv-esfera:hover .nv-esfera-cuerpo { scale: 1.22; }
+  .nv-esfera.nv-nueva .nv-esfera-cuerpo { animation: nvColgar 1.4s cubic-bezier(.3, 1.4, .5, 1); }
+  @keyframes nvColgar {
+    0% { transform: translateY(-46px) rotate(0deg); opacity: 0; }
+    35% { transform: translateY(0) rotate(14deg); opacity: 1; }
+    55% { transform: rotate(-9deg); }
+    75% { transform: rotate(5deg); }
+    100% { transform: rotate(0deg); }
+  }
+  .nv-mia-aro { fill: none; stroke: #ffe08a; stroke-width: 1.1; stroke-dasharray: 3 2.4; animation: nvGirar 9s linear infinite; }
+  .nv-arbol-tip {
+    position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 12px)); max-width: 220px; padding: 6px 11px;
+    border-radius: var(--radio-l); background: rgba(6, 16, 36, .94); border: 1px solid rgba(226, 194, 122, .55);
+    color: #fff6e0; font-size: var(--texto-s); line-height: 1.35; text-align: center; pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  }
+  .nv-arbol-total { position: relative; margin: 10px 0 12px; text-align: center; font-size: var(--texto-s); color: rgba(238, 244, 255, .82); }
+  .nv-arbol-total b { font-family: var(--nv-letra); font-size: var(--texto-xl); color: #ffe08a; margin-right: 4px; }
+  .nv-arbol-form { position: relative; }
+  .nv-colores { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+  .nv-color {
+    position: relative; width: 26px; height: 26px; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 2px solid rgba(255, 255, 255, .18);
+    background: radial-gradient(circle at 35% 32%, var(--e1), var(--e2) 50%, var(--e3));
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .nv-color:hover { transform: translateY(-2px); }
+  .nv-color[aria-checked="true"] { border-color: #ffe08a; box-shadow: 0 0 0 3px rgba(255, 224, 138, .25), 0 0 12px rgba(255, 224, 138, .5); }
+  .nv-arbol-fila { display: flex; gap: 8px; }
+  .nv-arbol-fila input {
+    flex: 1; min-width: 0; padding: 10px 14px; border-radius: var(--radio-l); font-size: var(--texto-m);
+    background: rgba(255, 255, 255, .08); border: 1px solid rgba(226, 194, 122, .4); color: #fff;
+  }
+  .nv-arbol-fila input::placeholder { color: rgba(238, 244, 255, .5); }
+  .nv-arbol-fila input:focus { outline: none; border-color: var(--nv-oro); box-shadow: 0 0 0 3px rgba(226, 194, 122, .25); }
+  .nv-arbol-colgar {
+    flex-shrink: 0; padding: 10px 16px; border-radius: var(--radio-l); border: 0; cursor: pointer; font-weight: 700; font-size: var(--texto-s);
+    background: linear-gradient(135deg, #e63946, #9d0208); color: #fff; box-shadow: 0 6px 18px rgba(200, 40, 60, .35);
+  }
+  .nv-arbol-colgar:disabled { opacity: .6; cursor: default; }
+  .nv-arbol-nota { position: relative; margin: 8px 0 0; font-size: var(--texto-xs); color: rgba(238, 244, 255, .58); text-align: center; }
+  .nv-arbol-quitar { background: none; border: 0; padding: 0; color: #ffe08a; font-size: var(--texto-xs); text-decoration: underline; cursor: pointer; }
+  .nv-arbol-lista {
+    position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 14px;
+    max-height: 140px; overflow-y: auto; padding: 2px;
+  }
+  .nv-deseo {
+    display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 8px; border-radius: 999px; font-size: var(--texto-s);
+    background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); color: #eef4ff;
+  }
+  .nv-deseo.nv-mio { border-color: rgba(255, 224, 138, .6); background: rgba(255, 224, 138, .1); }
+  .nv-deseo .nv-mini-esfera { margin-top: 2px; width: 11px; height: 11px; }
+  .nv-deseo button { background: none; border: 0; padding: 0 0 0 2px; color: rgba(255, 255, 255, .5); cursor: pointer; font-size: var(--texto-m); line-height: 1; }
+  .nv-deseo button:hover { color: #fff; }
+
+  /* ---------- Tablas vacías ---------- */
+  body[data-temporada="navidad"] .dt-vacio:not(.dt-error)::before {
+    content: ''; display: block; width: 34px; height: 34px; margin: 0 auto 8px;
+    background-color: var(--color-accent);
+    -webkit-mask: var(--nv-copo-icono) center / contain no-repeat;
+    mask: var(--nv-copo-icono) center / contain no-repeat;
+  }
+  body[data-temporada="navidad"] .dt-vacio:not(.dt-error)::after {
+    content: 'Por aquí solo cae la nieve'; display: block; margin-top: 4px;
+    font-size: var(--texto-s); font-style: italic; opacity: .75;
+  }
+
+  /* ---------- Tableta y celular ---------- */
+  @media (max-width: 1024px) {
+    .nv-login-nochebuena { display: none; }
+    .nv-login-estrella { right: 8%; width: 92px; height: 92px; }
+    body[data-temporada="navidad"] .login-hero-title { font-size: var(--texto-3xl); }
+    .nv-banner-colina { width: 200px; }
+  }
+  @media (max-width: 640px) {
+    body[data-temporada="navidad"] #view-container { padding-top: 30px; }
+    .nv-barra-luces { height: 24px; }
+    .nv-login-estrella { top: 56px; width: 64px; height: 64px; }
+    .nv-login-luces { height: 36px; }
+    .nv-login-luces-atras { top: 12px; height: 24px; }
+    .nv-login-paisaje { height: 24%; min-height: 110px; }
+    body[data-temporada="navidad"] .login-hero-content { padding-top: 60px; }
+    body[data-temporada="navidad"] .login-hero-title { font-size: var(--texto-2xl); }
+    .nv-banner-colina { display: none; }
+    .nv-banner { flex-wrap: wrap; gap: 10px; padding: 26px 10px 12px 12px; }
+    .nv-banner-flor { width: 32px; height: 32px; }
+    .nv-banner-texto { flex: 1 1 calc(100% - 100px); }   /* flor + texto + cerrar en un renglón; el botón abajo */
+    .nv-banner-arbol { order: 3; margin: 0 0 0 42px; }
+    .nv-arbol.modal-card { padding: 46px 16px 18px; }
+    .nv-arbol-fila { flex-direction: column; }
+  }
+
+  /* "Reducir movimiento": nada se mueve. Las luces quedan encendidas y fijas, no cae nieve, no hay
+     destellos y las tiras no se mecen (lo revisa el script). */
+  @media (prefers-reduced-motion: reduce) {
+    :root { --nv-movimiento: 0; }
+    .nv-nieve, .nv-nevada, .nv-rafaga { display: none; }
+    .nv-foco > .nv-halo, .nv-foco > .nv-luz { animation: none !important; }
+    .nv-estrella, .nv-aurora span, .nv-login-estrella svg, .nv-ventana, .nv-humo, .nv-rayos, .nv-estrella-cima, .nv-mia-aro { animation: none; }
+    .nv-estrella { opacity: .6; }
+    .nv-esfera.nv-nueva .nv-esfera-cuerpo { animation: none; }
+    .nv-banner-arbol, .nv-color { transition: none; }
+    .nv-palanca, .nv-interruptor-aviso { transition: none; }
+    .nv-interruptor.nv-presionado .nv-palanca-cara { animation: none; }
+    body[data-temporada="navidad"] .nav-item.active::after,
+    body[data-temporada="navidad"] .nav-subitem.active::after { animation: none; }
+  }
+</style>
+
+<script>
+  /**
+   * Navidad e invierno (ver el bloque de estilos de arriba). Se registra en el núcleo
+   * (html/temporada.html: Temporada.registrar), que observa la página y llama a decorar(): si
+   * body[data-temporada="navidad"], agrega lo suyo cuando aparece el login, la pantalla de carga, la
+   * barra, el menú o el Inicio. Todo lo que agrega lleva la clase nv-deco y se quita igual de solo al
+   * apagarla. Abrirla o cerrarla para todos (ADMIN) es del núcleo.
+   *
+   * Lo de cada quien (si la ve, las luces, la nieve, destellos al guardar) se guarda en su navegador
+   * (localStorage 'nv-preferencias') y se elige en el panel de Apariencia. La franja del Inicio abre
+   * "Nuestro árbol": cada quien cuelga una esfera con un buen deseo (apiTemporadaArbol…).
+   *
+   * Los dibujos son SVG armados aquí. Ojo con la regla del repo: nada de diagonales dobles ni
+   * diagonal-asterisco en un string; por eso las direcciones van con la diagonal escapada.
+   */
+  (function () {
+    const XMLNS = 'http:\/\/www.w3.org/2000/svg';
+    // El vidrio de un foco, colgando hacia abajo desde su casquillo (el punto 0,0)
+    const GLOBO = 'M0 4.4C3.3 4.4 4.5 7.6 4.1 10.6 3.7 13.6 1.9 16 0 16-1.9 16-3.7 13.6-4.1 10.6-4.5 7.6-3.3 4.4 0 4.4Z';
+    const COLORES_ESFERA = [
+      { id: 'rojo', nombre: 'Rojo' }, { id: 'oro', nombre: 'Dorado' }, { id: 'verde', nombre: 'Verde' },
+      { id: 'azul', nombre: 'Azul' }, { id: 'plata', nombre: 'Plateado' }, { id: 'rosa', nombre: 'Rosa' },
+    ];
+    let fondosListos = false;
+
+    // ---------- Lo que elige cada quien (en su navegador) ----------
+
+    const LLAVE_PREF = 'nv-preferencias';
+    const PREF_BASE = { mostrar: true, luces: 'titilar', colores: 'colores', nieve: 2, velocidad: 2, destellos: true, menuLuces: 'aleatorio' };
+    let ponerPatronMenu = null;   // la del menú decorado (el interruptor o Restablecer cambian su patrón)
+    // Nieve sobre el contenido: cuántos copos a la vez como máximo y cada cuánto cae uno (ms); en el login, cuántos hay
+    const NIEVES = [
+      { nombre: 'Nada', max: 0, login: 0 },
+      { nombre: 'Poca', max: 3, cada: [4500, 7500], login: 34 },
+      { nombre: 'Normal', max: 6, cada: [2000, 3600], login: 64 },
+      { nombre: 'Mucha', max: 12, cada: [800, 1500], login: 110 },
+      { nombre: 'Ventisca', max: 26, cada: [250, 550], login: 170 },
+    ];
+    // f multiplica la duración de la caída: más alto, más lento
+    const VELOCIDADES = [
+      { nombre: 'Muy lenta', f: 2.2 }, { nombre: 'Lenta', f: 1.5 }, { nombre: 'Normal', f: 1 },
+      { nombre: 'Rápida', f: .65 }, { nombre: 'Muy rápida', f: .4 },
+    ];
+    const LUCES = [{ id: 'fijas', nombre: 'Fijas' }, { id: 'titilar', nombre: 'Titilan' }, { id: 'ola', nombre: 'En ola' }];
+    const TONOS = [{ id: 'colores', nombre: 'De colores' }, { id: 'calidas', nombre: 'Cálidas' }];
+
+    function leerPref() {
+      try {
+        const guardada = JSON.parse(localStorage.getItem(LLAVE_PREF) || '{}');
+        return Object.assign({}, PREF_BASE, guardada && typeof guardada === 'object' ? guardada : {});
+      } catch (e) {
+        return Object.assign({}, PREF_BASE);   // sin almacenamiento: lo de siempre
+      }
+    }
+    let pref = leerPref();
+    const nieveElegida = () => NIEVES[pref.nieve] || NIEVES[PREF_BASE.nieve];
+    const velocidad = () => VELOCIDADES[pref.velocidad] || VELOCIDADES[PREF_BASE.velocidad];
+
+    /** Pone en la página lo que eligió la persona */
+    function aplicarPref() {
+      Temporada.aplicarCuerpo();
+      const raiz = document.documentElement;
+      raiz.style.setProperty('--nv-vel', String(velocidad().f));
+      raiz.dataset.nvLuces = LUCES.some((l) => l.id === pref.luces) ? pref.luces : PREF_BASE.luces;
+      raiz.dataset.nvColores = pref.colores === 'calidas' ? 'calidas' : 'colores';
+      raiz.dataset.nvNieve = String(pref.nieve);
+      if (ponerPatronMenu) ponerPatronMenu(pref.menuLuces);
+    }
+    aplicarPref();
+
+    function cambiarPref(cambios) {
+      const antes = { f: velocidad().f, nieve: pref.nieve };
+      pref = Object.assign({}, pref, cambios);
+      try { localStorage.setItem(LLAVE_PREF, JSON.stringify(pref)); } catch (e) { /* solo dura esta visita */ }
+      aplicarPref();
+      // Los copos que ya van cayendo cambian de paso; la nevada se reprograma con la cantidad nueva
+      const f = velocidad().f;
+      if (f !== antes.f) {
+        document.querySelectorAll('.nv-nevada span').forEach((p) => {
+          p.getAnimations().forEach((a) => { a.playbackRate = Number(p.dataset.f || 1) / f; });
+        });
+      }
+      if (pref.nieve !== antes.nieve) {
+        document.querySelectorAll('.nv-nieve-login').forEach((n) => { n.outerHTML = nieve(nieveElegida().login, 'nv-nieve-login'); });
+      }
+      if (nevadaEnMarcha) programarNevada(300);
+      decorar();
+    }
+
+    function activa() { return !!document.body && document.body.dataset.temporada === 'navidad'; }
+    function url(svg) { return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; }
+    /** ¿La persona pidió "reducir movimiento"? (lo decide el CSS: --nv-movimiento) */
+    function quieto() { return getComputedStyle(document.documentElement).getPropertyValue('--nv-movimiento').trim() === '0'; }
+    const azar = (min, max) => min + Math.random() * (max - min);
+    const lado = () => (Math.random() < .5 ? -1 : 1);
+    const esc = Formato.esc;
+    const f1 = (n) => n.toFixed(1);
+
+    // ---------- Foquitos ----------
+
+    /** Los degradados de los cinco colores (halo y luz), con su prefijo para no chocar entre SVG */
+    function defsFocos(p) {
+      let d = '';
+      for (let k = 0; k < 5; k++) {
+        d += `<radialGradient id="${p}h${k}" class="nv-c${k}"><stop offset="0" style="stop-color:var(--nv-c);stop-opacity:.75"/>` +
+          '<stop offset=".45" style="stop-color:var(--nv-c);stop-opacity:.22"/><stop offset="1" style="stop-color:var(--nv-c);stop-opacity:0"/></radialGradient>' +
+          `<radialGradient id="${p}l${k}" class="nv-c${k}" cx=".42" cy=".62" r=".7"><stop offset="0" stop-color="#fff"/>` +
+          '<stop offset=".34" style="stop-color:var(--nv-c)"/><stop offset="1" style="stop-color:var(--nv-c);stop-opacity:.85"/></radialGradient>';
+      }
+      return d;
+    }
+
+    /** Ritmo de cada foco: siempre el mismo para el mismo número (no "brinca" al rehacer la tira) */
+    const ritmo = (i) => `--n:${i};--d:${(2.4 + ((i * 53) % 37) / 10).toFixed(1)}s;--r:-${(((i * 29) % 50) / 10).toFixed(1)}s`;
+
+    /** Un foco grande (con casquillo), colgando de su punto */
+    function foco(p, i, k, transform) {
+      return `<g data-b="${i}" class="nv-foco nv-c${k}" style="${ritmo(i)}" transform="${transform}">` +
+        `<circle class="nv-halo" cy="10.5" r="12" fill="url(#${p}h${k})"/>` +
+        '<rect x="-2.3" y="0" width="4.6" height="5" rx="1" fill="#1f3d2c"/>' +
+        '<path d="M-2.3 1.7h4.6M-2.3 3.3h4.6" stroke="#0e2117" stroke-width=".5"/>' +
+        `<path class="nv-vidrio" d="${GLOBO}" style="fill:var(--nv-v)"/>` +
+        `<path class="nv-luz" d="${GLOBO}" fill="url(#${p}l${k})"/>` +
+        '<ellipse cx="-1.6" cy="8.6" rx=".9" ry="2.2" fill="#fff" opacity=".55" transform="rotate(12 -1.6 8.6)"/></g>';
+    }
+
+    /** Un foquito chico (sin casquillo): para el árbol y el arbolito */
+    function focoMini(p, i, k, x, y, r) {
+      return `<g class="nv-foco nv-c${k}" style="${ritmo(i)}" transform="translate(${f1(x)} ${f1(y)})">` +
+        `<circle class="nv-halo" r="${r * 3}" fill="url(#${p}h${k})"/>` +
+        `<circle class="nv-vidrio" r="${r}" style="fill:var(--nv-v)"/><circle class="nv-luz" r="${r}" fill="url(#${p}l${k})"/></g>`;
+    }
+
+    const transformar = (l, extra) => `translate(${l.x.toFixed(2)} ${l.y.toFixed(2)}) rotate(${(l.ang + extra).toFixed(2)})`;
+
+    let nGuirnaldas = 0;
+    /**
+     * Llena `el` (con su alto ya puesto por CSS) de una tira de luces: un cable con su comba y su
+     * torzal, cinco focos por tramo. Cada foco es un resorte: el mouse que pasa cerca lo empuja y
+     * regresa solo a su lugar. Se rehace si cambia el tamaño y deja de escuchar cuando `el` sale.
+     */
+    function guirnaldaLuces(el, opciones) {
+      const o = Object.assign({ paso: 26, comba: 7, alto: 32 }, opciones);
+      const p = 'nvg' + (++nGuirnaldas);
+      let grupos = [], lugares = [], centros = [], ang = [], vel = [], hecho = '', animando = false, xAnterior = null, escala = 1;
+
+      function armar() {
+        const ancho = el.clientWidth, alto = el.clientHeight;
+        if (!ancho || !alto || hecho === ancho + 'x' + alto) return;
+        hecho = ancho + 'x' + alto;
+        escala = alto / o.alto;
+        const W = o.paso * 5;
+        const tramos = Math.ceil(ancho / (W * escala));
+        let cable = '', cuerpo = '';
+        lugares = [];
+        for (let t = 0; t < tramos; t++) {
+          const x0 = t * W;
+          cable += `M${x0} 2Q${x0 + W / 2} ${2 + 2 * o.comba} ${x0 + W} 2`;
+          for (let i = 0; i < 5; i++) {
+            const u = (i * o.paso + o.paso / 2) / W;
+            const n = lugares.length;
+            const inclina = Math.atan(4 * o.comba * (1 - 2 * u) / W) * 180 / Math.PI * .7 + (((n * 37) % 11) - 5) * 1.4;
+            const lugar = { x: x0 + W * u, y: 2 + 4 * o.comba * u * (1 - u), ang: inclina };
+            lugares.push(lugar);
+            cuerpo += foco(p, n, n % 5, transformar(lugar, 0));
+          }
+        }
+        el.innerHTML = `<svg width="${(W * tramos * escala).toFixed(1)}" height="${alto}" viewBox="0 0 ${W * tramos} ${o.alto}" aria-hidden="true">` +
+          `<defs>${defsFocos(p)}</defs><path class="nv-cable" d="${cable}"/><path class="nv-cable-torzal" d="${cable}" transform="translate(0 .7)"/>${cuerpo}</svg>`;
+        grupos = [...el.querySelectorAll('g[data-b]')];
+        centros = lugares.map((l) => l.x * escala);
+        ang = lugares.map(() => 0);
+        vel = lugares.map(() => 0);
+      }
+
+      function cuadro() {
+        let energia = 0;
+        for (let i = 0; i < grupos.length; i++) {
+          if (!ang[i] && !vel[i]) continue;
+          vel[i] = vel[i] * .9 - ang[i] * .07;
+          ang[i] = Math.max(-34, Math.min(34, ang[i] + vel[i]));
+          if (Math.abs(ang[i]) < .05 && Math.abs(vel[i]) < .05) { ang[i] = 0; vel[i] = 0; }
+          energia += Math.abs(ang[i]) + Math.abs(vel[i]);
+          grupos[i].setAttribute('transform', transformar(lugares[i], ang[i]));
+        }
+        if (energia > 0 && el.isConnected) requestAnimationFrame(cuadro);
+        else animando = false;
+      }
+
+      function alMover(ev) {
+        if (!el.isConnected) { window.removeEventListener('pointermove', alMover); vigia.disconnect(); return; }
+        const dx = xAnterior === null ? 0 : ev.clientX - xAnterior;
+        xAnterior = ev.clientX;
+        if (!dx || quieto()) return;
+        const r = el.getBoundingClientRect();
+        if (ev.clientY < r.top - 12 || ev.clientY > r.bottom + 30) return;
+        const x = ev.clientX - r.left;
+        let toco = false;
+        for (let i = 0; i < centros.length; i++) {
+          const d = Math.abs(centros[i] - x);
+          if (d < 60) { vel[i] -= Math.max(-4, Math.min(4, dx * .12)) * (1 - d / 60); toco = true; }
+        }
+        if (toco && !animando) { animando = true; requestAnimationFrame(cuadro); }
+      }
+
+      const vigia = new ResizeObserver(armar);
+      vigia.observe(el);
+      window.addEventListener('pointermove', alMover, { passive: true });
+      armar();
+    }
+
+    // ---------- Dibujos ----------
+
+    /** Un copo de nieve de cristal: seis brazos con sus ramitas */
+    function cristal(color, grueso) {
+      let brazos = '';
+      for (let i = 0; i < 6; i++) {
+        brazos += `<g transform="rotate(${i * 60})"><path d="M0 0V-10.5M0 -5L-2.6 -7.4M0 -5L2.6 -7.4M0 -8L-1.8 -9.6M0 -8L1.8 -9.6"/></g>`;
+      }
+      return `<svg xmlns="${XMLNS}" viewBox="-12 -12 24 24"><g fill="none" stroke="${color}" stroke-width="${grueso}" stroke-linecap="round">${brazos}</g>` +
+        `<circle r="1.6" fill="${color}"/></svg>`;
+    }
+
+    /** Destello dorado de cuatro puntas */
+    function chispa() {
+      return `<svg xmlns="${XMLNS}" viewBox="0 0 12 12"><defs><radialGradient id="c"><stop offset="0" stop-color="#fffbe6"/>` +
+        '<stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#e0a92e"/></radialGradient></defs>' +
+        '<path d="M6 0C6.6 4 8 5.4 12 6 8 6.6 6.6 8 6 12 5.4 8 4 6.6 0 6 4 5.4 5.4 4 6 0Z" fill="url(#c)"/></svg>';
+    }
+
+    /** Gorro navideño: cono rojo que cae hacia la derecha, borde de peluche y pompón */
+    function gorro() {
+      return `<svg xmlns="${XMLNS}" viewBox="0 0 42 30"><defs><linearGradient id="r" x1="0" y1="0" x2="1" y2="1">` +
+        '<stop offset="0" stop-color="#ef4655"/><stop offset="1" stop-color="#9d0b1c"/></linearGradient></defs>' +
+        '<path d="M5 21C6 11 13 3 24 3c7 0 11 5 13 12l-3.4 1.4C32 12 29 9.6 25.6 10.4 20 11.6 16 16 15 21Z" fill="url(#r)"/>' +
+        '<path d="M24 3c4 .6 6 3 7.6 6" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.4" stroke-linecap="round"/>' +
+        '<rect x="2" y="19" width="26" height="8" rx="4" fill="#f7f3ea"/>' +
+        '<g fill="#e4ddcd"><circle cx="6" cy="23" r="1.3"/><circle cx="11" cy="24.4" r="1.2"/><circle cx="16.5" cy="22.6" r="1.3"/><circle cx="22" cy="24" r="1.2"/></g>' +
+        '<circle cx="36" cy="17" r="4.4" fill="#fbf8f1"/><circle cx="34.6" cy="15.6" r="1.4" fill="#fff"/></svg>';
+    }
+
+    /** Hoja de nochebuena (bráctea) que sale del centro hacia arriba: largo l, ancho a */
+    const bractea = (l, a) => `M0 ${-l * .14}C${a * .62} ${-l * .34} ${a * .7} ${-l * .7} 0 ${-l}C${-a * .7} ${-l * .7} ${-a * .62} ${-l * .34} 0 ${-l * .14}Z`;
+
+    /** Nochebuena a color: hojas verdes atrás, brácteas rojas y el centro dorado */
+    function nochebuena() {
+      let s = `<svg xmlns="${XMLNS}" viewBox="-50 -50 100 100"><defs>` +
+        '<linearGradient id="b" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#8c0a18"/><stop offset=".55" stop-color="#d62839"/><stop offset="1" stop-color="#f25462"/></linearGradient>' +
+        '<linearGradient id="h" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0f4a2b"/><stop offset="1" stop-color="#2e8a55"/></linearGradient></defs>';
+      [-150, -30, 90].forEach((a) => { s += `<path d="${bractea(46, 15)}" fill="url(#h)" transform="rotate(${a + 30})"/>`; });
+      for (let i = 0; i < 6; i++) {
+        s += `<g transform="rotate(${i * 60})"><path d="${bractea(44, 17)}" fill="url(#b)"/>` +
+          '<path d="M0 -8V-40M0 -20l5 -5M0 -20l-5 -5M0 -30l4 -4M0 -30l-4 -4" stroke="#6e0d19" stroke-opacity=".45" stroke-width=".9" fill="none"/></g>';
+      }
+      for (let i = 0; i < 6; i++) s += `<path d="${bractea(27, 11)}" fill="#b5172a" transform="rotate(${i * 60 + 30})"/>`;
+      [[0, 0], [3.4, -2], [-3.4, -2], [3.4, 2.4], [-3.4, 2.4], [0, -4.2], [0, 4.4]].forEach(([x, y]) => {
+        s += `<circle cx="${x}" cy="${y}" r="2.1" fill="#f4c430" stroke="#5c8a2e" stroke-width=".8"/>`;
+      });
+      return s + '</svg>';
+    }
+
+    /** Nochebuena en líneas doradas, grande y tenue, para el fondo del login */
+    function nochebuenaLinea() {
+      let s = '<svg viewBox="-100 -100 200 200" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+      for (let i = 0; i < 3; i++) s += `<path d="${bractea(94, 30)}" transform="rotate(${i * 120 + 60})" stroke-opacity=".6"/>`;
+      for (let i = 0; i < 6; i++) {
+        s += `<g transform="rotate(${i * 60})"><path d="${bractea(88, 34)}"/>` +
+          '<path d="M0 -16V-80M0 -38l10 -10M0 -38l-10 -10M0 -58l8 -8M0 -58l-8 -8"/></g>';
+      }
+      for (let i = 0; i < 6; i++) s += `<path d="${bractea(54, 22)}" transform="rotate(${i * 60 + 30})"/>`;
+      [[0, 0], [7, -4], [-7, -4], [7, 5], [-7, 5], [0, -8.5], [0, 9]].forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r="3.6"/>`; });
+      return s + '</svg>';
+    }
+
+    /** Estrella de Belén: resplandor, rayos largos y un centro muy blanco */
+    function estrellaBelen() {
+      return '<svg viewBox="-60 -60 120 120" aria-hidden="true"><defs>' +
+        '<radialGradient id="nv-belen"><stop offset="0" stop-color="#fffdf2" stop-opacity=".95"/><stop offset=".25" stop-color="#ffe9b0" stop-opacity=".5"/>' +
+        '<stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient></defs>' +
+        '<circle r="44" fill="url(#nv-belen)"/>' +
+        '<path d="M0 -58L2.2 0 0 58-2.2 0Z" fill="#fffaf0" opacity=".9"/>' +
+        '<path d="M-36 0L0 1.8 36 0 0-1.8Z" fill="#fffaf0" opacity=".85"/>' +
+        '<g fill="#fff4d6" opacity=".55"><path d="M-18 -18L1.2 -1.2 18 18-1.2 1.2Z"/><path d="M18 -18L1.2 1.2-18 18-1.2 -1.2Z"/></g>' +
+        '<circle r="4.2" fill="#fff"/></svg>';
+    }
+
+    /** Un pino con tres pisos y nieve en las orillas (en un SVG de paisaje) */
+    function pino(x, base, h, color, nevado) {
+      let s = `<rect x="${f1(x - h * .04)}" y="${f1(base - h * .14)}" width="${f1(h * .08)}" height="${f1(h * .14)}" fill="#22170f"/>`;
+      for (let j = 2; j >= 0; j--) {
+        const tope = base - h + j * h * .24, fondo = tope + h * .44, a = h * (.18 + j * .1);
+        s += `<path d="M${f1(x)} ${f1(tope)}L${f1(x + a)} ${f1(fondo)}Q${f1(x)} ${f1(fondo - h * .06)} ${f1(x - a)} ${f1(fondo)}Z" fill="${color}"/>`;
+        if (nevado) {
+          s += `<path d="M${f1(x - a * .9)} ${f1(fondo - h * .02)}Q${f1(x)} ${f1(fondo - h * .1)} ${f1(x + a * .9)} ${f1(fondo - h * .02)}" fill="none" stroke="#eef5ff" stroke-width="${f1(Math.max(1.2, h * .035))}" stroke-linecap="round" opacity=".9"/>`;
+        }
+      }
+      if (nevado) s += `<path d="M${f1(x - h * .05)} ${f1(base - h + h * .1)}L${f1(x)} ${f1(base - h)}L${f1(x + h * .05)} ${f1(base - h + h * .1)}Z" fill="#f4f8ff"/>`;
+      return s;
+    }
+
+    /** Una casita con techo nevado, chimenea con humo y ventanas encendidas */
+    function casa(x, base, w, h, humo) {
+      const techo = base - h;
+      let s = `<rect x="${x}" y="${techo}" width="${w}" height="${h}" fill="#132a47"/>` +
+        `<path d="M${x - 4} ${techo}L${x + w / 2} ${techo - h * .62}L${x + w + 4} ${techo}Z" fill="#0f223b"/>` +
+        `<path d="M${x - 5} ${techo + 1}L${x + w / 2} ${techo - h * .62 - 1}L${x + w + 5} ${techo + 1}" fill="none" stroke="#f4f8ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<rect x="${x + w * .7}" y="${techo - h * .5}" width="${w * .14}" height="${h * .34}" fill="#0f223b"/>`;
+      if (humo) {
+        s += `<path class="nv-humo" d="M${x + w * .77} ${techo - h * .55}c-4 -6 4 -10 0 -16s4 -10 0 -16" fill="none" stroke="#dbe7f6" stroke-width="2.4" stroke-linecap="round" opacity=".35"/>`;
+      }
+      const vs = w > 34 ? [x + w * .2, x + w * .62] : [x + w * .36];
+      vs.forEach((vx, i) => {
+        s += `<rect class="nv-ventana" style="animation-delay:-${((x + i * 13) % 7)}s" x="${f1(vx)}" y="${f1(techo + h * .28)}" width="${f1(w * .18)}" height="${f1(h * .3)}" rx="1" fill="#ffcf73"/>`;
+      });
+      return s;
+    }
+
+    /** El paisaje del login: lomas lejanas con pinos, un pueblito con su iglesia, nieve y pinos al frente */
+    function paisaje() {
+      let s = '<svg viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>' +
+        '<linearGradient id="nv-nieve-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9bedb"/><stop offset="1" stop-color="#7590b6"/></linearGradient>' +
+        '<linearGradient id="nv-nieve-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bccde4"/><stop offset="1" stop-color="#8ea6c7"/></linearGradient>' +
+        '<radialGradient id="nv-ventanas"><stop offset="0" stop-color="#ffcf73" stop-opacity=".35"/><stop offset="1" stop-color="#ffcf73" stop-opacity="0"/></radialGradient>' +
+        defsFocos('nvp') + '</defs>' +
+        '<path d="M0 150C150 112 300 140 450 122S760 92 900 124 1100 104 1200 128V260H0Z" fill="#284a72" opacity=".6"/>';
+      [40, 92, 130, 230, 300, 372, 520, 590, 1040, 1100, 1160].forEach((x, i) => { s += pino(x, 150 - (i % 3) * 6, 34 + (i % 4) * 6, '#1b3556', false); });
+      // El pueblito, con el resplandor de sus ventanas
+      s += '<ellipse cx="830" cy="168" rx="190" ry="40" fill="url(#nv-ventanas)"/>';
+      s += casa(668, 178, 36, 26, false) + casa(716, 176, 44, 30, true);
+      // La iglesia: nave, torre con su cruz y una ventana redonda
+      s += '<rect x="772" y="132" width="58" height="46" fill="#132a47"/>' +
+        '<path d="M768 132L801 108 834 132Z" fill="#0f223b"/><path d="M767 133L801 107 835 133" fill="none" stroke="#f4f8ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<rect x="836" y="104" width="22" height="74" fill="#132a47"/><path d="M832 104L847 82 862 104Z" fill="#0f223b"/>' +
+        '<path d="M831 105L847 81 863 105" fill="none" stroke="#f4f8ff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<path d="M847 66V80M842 71H852" stroke="#e2c27a" stroke-width="2" stroke-linecap="round"/>' +
+        '<circle class="nv-ventana" cx="801" cy="146" r="5" fill="#ffcf73"/><rect class="nv-ventana" style="animation-delay:-3s" x="843" y="114" width="8" height="12" rx="4" fill="#ffcf73"/>' +
+        '<path d="M793 178V162a8 8 0 0 1 16 0V178Z" fill="#ffb84d" opacity=".85"/>';
+      s += casa(872, 178, 40, 28, true) + casa(924, 176, 32, 24, false) + casa(968, 178, 42, 30, false);
+      // La loma de en medio, nevada, con sus pinos
+      s += '<path d="M0 194C200 168 380 188 560 178S900 162 1200 188V260H0Z" fill="url(#nv-nieve-g)"/>';
+      [[150, 196, 52], [214, 192, 40], [450, 186, 46], [610, 182, 38], [1010, 184, 50], [1070, 188, 40]].forEach(([x, b, h]) => {
+        s += pino(x, b, h, '#123050', true);
+      });
+      // Al frente: nieve y dos pinos grandes en las orillas; el de la izquierda con sus foquitos
+      s += '<path d="M0 230C240 212 480 234 720 222S1050 214 1200 228V260H0Z" fill="url(#nv-nieve-f)"/>';
+      s += pino(70, 240, 118, '#0d233a', true) + pino(1150, 242, 104, '#0d233a', true) + pino(1088, 246, 70, '#0f2840', true);
+      let n = 0;
+      [[.32, -1], [.5, 1], [.66, -1], [.84, 1]].forEach(([t, sentido]) => {
+        const y = 240 - 118 + 118 * t;
+        const a = 118 * (.12 + t * .28);
+        for (let k = 0; k < 5; k++) {
+          const u = k / 4;
+          const x = 70 - a + 2 * a * u;
+          const yy = y + 6 * Math.sin(Math.PI * u) * sentido * -1 + (u - .5) * 10 * sentido;
+          s += focoMini('nvp', n, n % 5, x, yy, 1.9);
+          n++;
+        }
+      });
+      return s + '</svg>';
+    }
+
+    /** El arbolito de la pantalla de carga: tres pisos, estrella y foquitos que titilan */
+    function arbolito() {
+      let s = '<svg viewBox="0 0 72 88" aria-hidden="true"><defs>' + defsFocos('nva') +
+        '<linearGradient id="nva-pino" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a7a57"/><stop offset="1" stop-color="#0f3d2a"/></linearGradient></defs>' +
+        '<ellipse cx="36" cy="82" rx="28" ry="5" fill="#e9f2ff" opacity=".9"/><rect x="32" y="70" width="8" height="12" fill="#5a3a22"/>';
+      [[36, 46, 74, 30], [36, 30, 58, 23], [36, 14, 40, 16]].forEach(([x, top, bot, a]) => {
+        s += `<path d="M${x} ${top}L${x + a} ${bot}Q${x} ${bot - 5} ${x - a} ${bot}Z" fill="url(#nva-pino)"/>` +
+          `<path d="M${x - a * .85} ${bot - 1}Q${x} ${bot - 6} ${x + a * .85} ${bot - 1}" fill="none" stroke="#eef5ff" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>`;
+      });
+      [[28, 66], [42, 64], [52, 68], [20, 69], [33, 50], [44, 52], [27, 53], [36, 36], [30, 39], [42, 38]].forEach(([x, y], i) => {
+        s += focoMini('nva', i, i % 5, x, y, 1.9);
+      });
+      s += '<path class="nv-estrella-cima" style="transform-origin:36px 10px" d="M36 2l2.3 5.2 5.6.5-4.2 3.7 1.3 5.5L36 14l-5 2.9 1.3-5.5-4.2-3.7 5.6-.5Z" fill="#ffd866" stroke="#e2a92e" stroke-width=".6"/>';
+      return s + '</svg>';
+    }
+
+    /** El cielo del menú: estrellas frías, más arriba que abajo; unas pocas titilan */
+    function cieloMenu() {
+      const W = 308, H = 1100;
+      let s = '';
+      for (let i = 0; i < 100; i++) {
+        const y = H * Math.pow(Math.random(), 1.6);
+        const op = (.1 + .4 * Math.pow(1 - y / H, 1.3)) * azar(.6, 1);
+        const titila = Math.random() < .22;
+        s += `<circle cx="${f1(azar(4, W - 4))}" cy="${f1(y)}" r="${(azar(.45, .95) + (Math.random() < .08 ? .45 : 0)).toFixed(2)}" fill="#eaf3ff" fill-opacity="${op.toFixed(2)}"` +
+          (titila ? ` class="t" style="animation-duration:${f1(azar(3, 7))}s;animation-delay:-${f1(azar(0, 7))}s"` : '') + '/>';
+      }
+      return `<svg xmlns="${XMLNS}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><style>` +
+        '.t{animation:t 5s ease-in-out infinite alternate}@keyframes t{from{opacity:.25}to{opacity:1}}' +
+        '@media (prefers-reduced-motion:reduce){.t{animation:none}}</style>' + s + '</svg>';
+    }
+
+    /** La lomita nevada con pinos de la esquina de la franja del Inicio */
+    function colina() {
+      let s = `<svg xmlns="${XMLNS}" viewBox="0 0 300 52" width="300" height="52">` +
+        '<path d="M0 52C60 40 120 34 180 36S270 30 300 26V52Z" fill="#e7f0fb" opacity=".22"/>' +
+        '<path d="M40 52C110 44 170 40 230 42S290 40 300 38V52Z" fill="#eef5ff" opacity=".85"/>';
+      [[200, 44, 30], [232, 42, 40], [262, 41, 26], [284, 40, 34]].forEach(([x, b, h]) => { s += pino(x, b, h, '#0d2a2a', true); });
+      return s + '</svg>';
+    }
+
+    /** Pone los dibujos en variables CSS y pide la letra de temporada (una vez) */
+    function prepararFondos() {
+      if (fondosListos) return;
+      fondosListos = true;
+      const raiz = document.documentElement.style;
+      raiz.setProperty('--nv-cristal', url(cristal('#fff', 1.3)));
+      raiz.setProperty('--nv-copo-icono', url(cristal('#000', 1.5)));
+      raiz.setProperty('--nv-chispa', url(chispa()));
+      raiz.setProperty('--nv-gorro', url(gorro()));
+      raiz.setProperty('--nv-nochebuena', url(nochebuena()));
+      raiz.setProperty('--nv-cielo-menu', url(cieloMenu()));
+      raiz.setProperty('--nv-colina', url(colina()));
+      Temporada.pedirLetra();
+    }
+
+    // ---------- Piezas ----------
+
+    /** Nieve de CSS: copos chicos y nítidos lejos, grandes y desenfocados cerca, y algún cristal */
+    function nieve(n, clase) {
+      let h = '';
+      for (let i = 0; i < n; i++) {
+        const r = Math.random();
+        const cristalito = r < .1;
+        const tam = cristalito ? azar(9, 14) : r < .25 ? azar(6, 9) : azar(2, 5);
+        const dur = cristalito ? azar(16, 24) : azar(12, 22) - tam * .9;
+        h += `<span class="nv-copo${cristalito ? ' nv-cristal' : tam > 6 ? ' nv-borroso' : ''}" style="left:${f1(azar(0, 100))}%;` +
+          `--tam:${f1(tam)}px;--dur:${f1(dur)}s;--retraso:-${f1(azar(0, dur))}s;--vaiven:${(lado() * azar(10, 42)).toFixed(0)}px;` +
+          `--op:${azar(tam > 6 ? .5 : .45, .95).toFixed(2)};--giro:${(lado() * azar(60, 260)).toFixed(0)}deg"></span>`;
+      }
+      return `<div class="nv-nieve ${clase || ''}" aria-hidden="true">${h}</div>`;
+    }
+
+    function estrellas(n) {
+      let h = '';
+      for (let i = 0; i < n; i++) {
+        h += `<span class="nv-estrella" style="left:${f1(azar(2, 98))}%;top:${f1(azar(4, 96))}%;` +
+          `--tam:${f1(azar(1.2, 2.6))}px;--dur:${f1(azar(2.5, 6))}s;--retraso:-${f1(azar(0, 6))}s"></span>`;
+      }
+      return `<div class="nv-estrellas" aria-hidden="true">${h}</div>`;
+    }
+
+    /** Copos y destellos dorados que salen de `origen` (el aviso de "guardado", un botón) */
+    function rafaga(origen) {
+      if (quieto() || !pref.destellos || !origen.isConnected) return;
+      const r = origen.getBoundingClientRect();
+      if (!r.width) return;
+      const capa = document.createElement('div');
+      capa.className = 'nv-rafaga nv-deco';
+      document.body.appendChild(capa);
+      for (let i = 0; i < 18; i++) {
+        const p = document.createElement('span');
+        p.className = i % 2 ? 'nv-cristal' : 'nv-chispa';
+        const tam = i % 2 ? azar(9, 14) : azar(8, 13);
+        p.style.width = p.style.height = tam.toFixed(1) + 'px';
+        p.style.left = (r.left + r.width * azar(.15, .85)) + 'px';
+        p.style.top = (r.top + r.height * .3) + 'px';
+        capa.appendChild(p);
+        const a = azar(-160, -20) * Math.PI / 180;
+        const v = azar(100, 230);
+        const dx = Math.cos(a) * v, dy = Math.sin(a) * v, giro = azar(-300, 300);
+        p.animate([
+          { transform: 'translate(0, 0) rotate(0deg) scale(.4)', opacity: 1 },
+          { transform: `translate(${dx * .6}px, ${dy * .6}px) rotate(${giro / 2}deg) scale(1.1)`, opacity: 1, offset: .4 },
+          { transform: `translate(${dx}px, ${dy + 150}px) rotate(${giro}deg) scale(.7)`, opacity: 0 },
+        ], { duration: azar(1100, 1700), easing: 'cubic-bezier(.2, .6, .4, 1)', fill: 'forwards' });
+      }
+      setTimeout(() => capa.remove(), 1900);
+    }
+
+    /** Los avisos de éxito (Notificar y el toast de app.html) sueltan copos y destellos */
+    function revisarExitos(registros) {
+      if (!activa()) return;
+      registros.forEach((r) => {
+        [r.target, ...r.addedNodes].forEach((n) => {
+          if (n.nodeType !== 1 || !n.matches('.toast-exito, .notif-toast-exito') || n.dataset.nvRafaga) return;
+          n.dataset.nvRafaga = '1';
+          requestAnimationFrame(() => rafaga(n));
+        });
+      });
+    }
+
+    // ---------- Login y carga ----------
+
+    function decorarLogin(hero) {
+      const fondos = hero.querySelectorAll('.login-hero-bg');
+      const ultimo = fondos[fondos.length - 1];
+      const capa = '<div class="nv-login nv-deco" aria-hidden="true"><div class="nv-login-noche"></div>' +
+        `<div class="nv-aurora"><span></span><span></span></div>${estrellas(40)}` +
+        `<div class="nv-login-estrella">${estrellaBelen()}</div><div class="nv-login-nochebuena">${nochebuenaLinea()}</div>` +
+        `<div class="nv-login-paisaje">${paisaje()}</div>${nieve(nieveElegida().login, 'nv-nieve-login')}` +
+        '<div class="nv-login-luces-atras nv-guirnalda nv-guirnalda-clara"></div><div class="nv-login-luces nv-guirnalda nv-guirnalda-clara"></div></div>';
+      if (ultimo) ultimo.insertAdjacentHTML('afterend', capa);
+      else hero.insertAdjacentHTML('afterbegin', capa);
+      const login = hero.querySelector('.nv-login');
+      guirnaldaLuces(login.querySelector('.nv-login-luces'), { paso: 30, comba: 9, alto: 40 });
+      guirnaldaLuces(login.querySelector('.nv-login-luces-atras'), { paso: 24, comba: 6 });
+      const cuerpo = hero.querySelector('.login-hero-body');
+      if (cuerpo) {
+        cuerpo.insertAdjacentHTML('afterbegin',
+          '<div class="nv-login-pill nv-deco"><span class="nv-nochebuena-mini"></span>Felices fiestas · Temporada navideña</div>');
+      }
+    }
+
+    function decorarCarga(pantalla) {
+      pantalla.insertAdjacentHTML('afterbegin', nieve(28, 'nv-deco') +
+        '<div class="nv-carga-luces nv-guirnalda nv-guirnalda-clara nv-deco" aria-hidden="true"></div>');
+      guirnaldaLuces(pantalla.querySelector('.nv-carga-luces'), { paso: 28, comba: 8, alto: 38 });
+      const barra = pantalla.querySelector('.loading-bar');
+      if (barra) barra.insertAdjacentHTML('beforebegin', `<div class="nv-arbolito nv-deco" aria-hidden="true">${arbolito()}</div>`);
+    }
+
+    // ---------- Nieve ligera sobre el contenido ----------
+
+    let nevadaEnMarcha = false;
+    let relojNevada = null;
+
+    function programarNevada(ms) {
+      clearTimeout(relojNevada);
+      relojNevada = setTimeout(nevar, ms);
+    }
+
+    /**
+     * De vez en cuando deja caer UN copo en el área del contenido; cuántos a la vez y cada cuánto lo
+     * elige cada quien (NIEVES; lo normal: uno cada 2–3.6 s, nunca más de 6). Baja despacio,
+     * meciéndose. No cae con la pestaña oculta, sin sesión (login) ni con la temporada apagada.
+     */
+    function nevar() {
+      relojNevada = null;
+      if (!activa()) { nevadaEnMarcha = false; return; }
+      const c = nieveElegida();
+      programarNevada(c.max ? azar(c.cada[0], c.cada[1]) : 3000);
+      const capa = document.querySelector('#main > .nv-nevada');
+      const shell = document.getElementById('app-shell');
+      if (!capa || document.hidden || quieto() || (shell && shell.hidden) || capa.children.length >= c.max) return;
+      const alto = capa.clientHeight;
+      if (!alto || !capa.clientWidth) return;
+      const p = document.createElement('span');
+      const cristalito = Math.random() < .3;
+      const tam = cristalito ? azar(10, 15) : azar(4, 8);
+      if (cristalito) p.className = 'nv-cristal';
+      p.style.setProperty('--tam', tam.toFixed(1) + 'px');
+      p.style.left = f1(azar(3, 95)) + '%';
+      capa.appendChild(p);
+      const vaiven = azar(20, 60) * lado();
+      const giro = cristalito ? azar(90, 240) * lado() : 0;
+      const baja = alto + 40;
+      const cuadros = [];
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8;
+        cuadros.push({
+          offset: t,
+          opacity: t === 0 ? 0 : t > .92 ? 0 : .9,
+          transform: `translate(${f1(Math.sin(t * Math.PI * 2.4) * vaiven)}px, ${f1(baja * t)}px) rotate(${(giro * t).toFixed(0)}deg)`,
+        });
+      }
+      const f = velocidad().f;
+      p.dataset.f = String(f);   // si la persona cambia la velocidad, se ajusta con esto
+      p.animate(cuadros, { duration: azar(11000, 17000) * f, easing: 'linear', fill: 'forwards' }).onfinish = () => p.remove();
+    }
+
+    // ---------- Menú: la tira de luces y su interruptor ----------
+
+    // Los patrones de las luces del menú, en el orden en que los recorre el interruptor
+    const PATRONES_MENU = [
+      { id: 'aleatorio', nombre: 'Aleatorias' }, { id: 'ola', nombre: 'En cascada' }, { id: 'alterna', nombre: 'Alternadas' },
+      { id: 'titilar', nombre: 'Titilan' }, { id: 'fijas', nombre: 'Fijas' }, { id: 'apagadas', nombre: 'Apagadas' },
+    ];
+    const patronMenu = () => PATRONES_MENU.find((p) => p.id === pref.menuLuces) || PATRONES_MENU[0];
+
+    /** El interruptor: caja, ranura, palanca (arriba encendido, abajo apagado) y un LED */
+    function htmlInterruptor() {
+      return '<svg viewBox="0 0 18 26" aria-hidden="true"><defs><linearGradient id="nvi-oro" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#a8852f"/><stop offset=".5" stop-color="#f3dc9a"/><stop offset="1" stop-color="#a8852f"/></linearGradient></defs>' +
+        '<rect x="1" y="1" width="16" height="24" rx="3" fill="#10241a" stroke="#c9a957" stroke-width=".8"/>' +
+        '<circle cx="9" cy="3.6" r=".8" fill="#c9a957"/>' +
+        '<rect x="5" y="6.5" width="8" height="12" rx="2" fill="#06110b"/>' +
+        '<g class="nv-palanca"><rect class="nv-palanca-cara" x="5.9" y="7.3" width="6.2" height="5.6" rx="1.4" fill="url(#nvi-oro)"/></g>' +
+        '<circle class="nv-led" cx="9" cy="21.6" r="1.4" fill="#45e08f"/></svg>';
+    }
+
+    /**
+     * Una tira de luces que baja por la orilla derecha del menú, desde arriba hasta su interruptor
+     * (justo arriba del usuario). Cada clic al interruptor pasa al siguiente patrón (PATRONES_MENU);
+     * lo de siempre es "Aleatorias": focos sueltos que se apagan y se prenden al azar. Se rehace si
+     * el menú cambia de alto.
+     */
+    function decorarMenu(menu) {
+      menu.insertAdjacentHTML('afterbegin', nieve(12, 'nv-menu-nieve nv-deco') +
+        '<div class="nv-menu-luces nv-deco" aria-hidden="true"></div>' +
+        `<button type="button" class="nv-interruptor nv-deco">${htmlInterruptor()}</button>` +
+        '<span class="nv-interruptor-aviso nv-deco" aria-live="polite"></span>');
+      const capa = menu.querySelector('.nv-menu-luces');
+      const boton = menu.querySelector('.nv-interruptor');
+      const aviso = menu.querySelector('.nv-interruptor-aviso');
+      let focos = [], hecho = '', relojAzar = null, relojAviso = null;
+
+      /** Dónde termina la tira: arriba del usuario, con el interruptor abajo */
+      function acomodar() {
+        const pie = menu.querySelector('.sidebar-usuario');
+        const abajo = pie ? Math.max(0, menu.getBoundingClientRect().bottom - pie.getBoundingClientRect().top) : 0;
+        capa.style.bottom = (abajo + 28) + 'px';
+        boton.style.bottom = (abajo + 4) + 'px';
+        aviso.style.bottom = (abajo + 8) + 'px';
+      }
+
+      function armar() {
+        if (!capa.isConnected) { vigia.disconnect(); return; }
+        acomodar();
+        const alto = capa.clientHeight;
+        if (!alto || hecho === String(alto)) return;
+        hecho = String(alto);
+        // El cable serpentea y al final llega derecho al interruptor (su centro está a 12 px)
+        const xDe = (y) => {
+          const x = 15 + 3.5 * Math.sin(y / 38);
+          const t = Math.max(0, Math.min(1, (y - (alto - 30)) / 30));
+          return x + (12 - x) * t;
+        };
+        let cable = 'M' + f1(xDe(0)) + ' 0';
+        for (let y = 6; y < alto; y += 6) cable += 'L' + f1(xDe(y)) + ' ' + y;
+        cable += 'L12 ' + alto;
+        let cuerpo = '';
+        for (let y = 20, i = 0; y < alto - 24; y += 30, i++) {
+          const giro = (i % 2 ? 52 : -18) + (((i * 37) % 9) - 4) * 2;
+          cuerpo += foco('nvm', i, i % 5, `translate(${f1(xDe(y))} ${y}) rotate(${giro}) scale(.85)`);
+        }
+        capa.innerHTML = `<svg width="24" height="${alto}" viewBox="0 0 24 ${alto}"><defs>${defsFocos('nvm')}</defs>` +
+          `<path class="nv-cable" d="${cable}" style="stroke:#6f9a80"/>${cuerpo}</svg>`;
+        focos = [...capa.querySelectorAll('.nv-foco')];
+      }
+
+      /** Aleatorias: de vez en cuando uno a tres focos cambian; casi siempre hay más prendidos que apagados */
+      function alAzar() {
+        relojAzar = null;
+        if (!capa.isConnected || capa.dataset.patron !== 'aleatorio') return;
+        relojAzar = setTimeout(alAzar, azar(180, 520));
+        if (document.hidden || quieto() || !focos.length) return;
+        const apagados = focos.filter((g) => g.classList.contains('nv-apagado')).length;
+        for (let k = 1 + Math.floor(Math.random() * 3); k > 0; k--) {
+          const g = focos[Math.floor(Math.random() * focos.length)];
+          if (g.classList.contains('nv-apagado')) g.classList.remove('nv-apagado');
+          else if (apagados < focos.length * .4) g.classList.add('nv-apagado');
+        }
+      }
+
+      function ponerPatron(id) {
+        const p = PATRONES_MENU.find((x) => x.id === id) || PATRONES_MENU[0];
+        clearTimeout(relojAzar);
+        relojAzar = null;
+        focos.forEach((g) => g.classList.remove('nv-apagado'));
+        capa.dataset.patron = p.id;
+        boton.dataset.encendido = p.id === 'apagadas' ? 'no' : 'si';
+        const siguiente = PATRONES_MENU[(PATRONES_MENU.indexOf(p) + 1) % PATRONES_MENU.length];
+        boton.title = `Luces: ${p.nombre}. Clic: ${siguiente.nombre.toLowerCase()}`;
+        boton.setAttribute('aria-label', `Cambiar el patrón de las luces del menú (ahora: ${p.nombre})`);
+        if (p.id === 'aleatorio') alAzar();
+      }
+      ponerPatronMenu = ponerPatron;
+
+      boton.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const actual = patronMenu();
+        const siguiente = PATRONES_MENU[(PATRONES_MENU.indexOf(actual) + 1) % PATRONES_MENU.length];
+        cambiarPref({ menuLuces: siguiente.id });   // aplicarPref la pone en el menú
+        boton.classList.remove('nv-presionado');
+        void boton.offsetWidth;   // para que la animación vuelva a empezar
+        boton.classList.add('nv-presionado');
+        aviso.textContent = 'Luces: ' + siguiente.nombre;
+        aviso.classList.add('nv-visible');
+        clearTimeout(relojAviso);
+        relojAviso = setTimeout(() => aviso.classList.remove('nv-visible'), 1600);
+      });
+
+      const vigia = new ResizeObserver(armar);
+      vigia.observe(menu);
+      armar();
+      ponerPatron(patronMenu().id);
+    }
+
+    // ---------- Franja del Inicio ----------
+
+    const LLAVE_OCULTO = 'nv-banner-oculto-' + anioTemporada();
+    function anioTemporada() {
+      const hoy = new Date();
+      return hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear();
+    }
+    function bannerOculto() {
+      try { return localStorage.getItem(LLAVE_OCULTO) === '1'; } catch (e) { return false; }
+    }
+
+    function tituloBanner() {
+      const hoy = new Date();
+      if ((hoy.getMonth() === 11 && hoy.getDate() >= 26) || (hoy.getMonth() === 0 && hoy.getDate() <= 2)) return 'Feliz Año Nuevo';
+      return 'Felices fiestas';
+    }
+
+    /** La cuenta regresiva: Nochebuena, posadas, Año Nuevo y Reyes */
+    function textoBanner() {
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+      const m = hoy.getMonth(), d = hoy.getDate();
+      const dias = (n) => n === 1 ? 'falta 1 día' : `faltan ${n} días`;
+      if (m === 0) {
+        if (d === 1) return `¡Bienvenido ${hoy.getFullYear()}! · Que sea un año de mucho trabajo bien hecho.`;
+        if (d < 6) return 'Ya casi llegan los Reyes · Que no falte la rosca.';
+        if (d === 6) return 'Día de Reyes · ¿A quién le tocó el muñequito?';
+        return 'Gracias por un gran año · Que el que empieza sea todavía mejor.';
+      }
+      if (m === 11 && d === 24) return 'Hoy es Nochebuena · Que la pasen bonito con los suyos.';
+      if (m === 11 && d === 25) return '¡Feliz Navidad! · Gracias por todo lo que hicimos juntos este año.';
+      if (m === 11 && d === 31) return 'Hoy despedimos el año · ¡Feliz Año Nuevo!';
+      if (m === 11 && d > 25) return `Para Año Nuevo ${dias(32 - d)} · Gracias por este año.`;
+      const nochebuena = new Date(hoy.getFullYear(), 11, 24);
+      const faltan = Math.round((nochebuena - hoy) / 86400000);
+      if (faltan === 1) return 'Mañana es Nochebuena · Que las luces les alumbren el camino a casa.';
+      if (m === 11 && d >= 16) return `Temporada de posadas · Para Nochebuena ${dias(faltan)}.`;
+      return `Para Nochebuena ${dias(faltan)} · Que este cierre de año llegue con calma.`;
+    }
+
+    function decorarInicio(kpis) {
+      const seccion = kpis.closest('.dash-section') || kpis;
+      seccion.insertAdjacentHTML('beforebegin',
+        `<div class="nv-banner nv-deco" role="note">${nieve(20)}` +
+        '<div class="nv-banner-luces nv-guirnalda nv-guirnalda-clara" aria-hidden="true"></div>' +
+        '<div class="nv-banner-colina" aria-hidden="true"></div>' +
+        '<span class="nv-banner-flor" aria-hidden="true"></span>' +
+        `<div class="nv-banner-texto"><strong>${tituloBanner()}</strong><span>${textoBanner()}</span></div>` +
+        '<button type="button" class="nv-banner-arbol" title="Nuestro árbol: cuelga una esfera con un buen deseo para el equipo">' +
+        '<span class="nv-mini-esfera nv-e-rojo" aria-hidden="true"></span><span>Colgar una esfera</span><b class="nv-banner-total"></b></button>' +
+        '<button type="button" class="nv-banner-cerrar" title="Ocultar esta franja" aria-label="Ocultar esta franja">×</button></div>');
+      const banner = seccion.previousElementSibling;
+      guirnaldaLuces(banner.querySelector('.nv-banner-luces'), { paso: 24, comba: 5 });
+      banner.querySelector('.nv-banner-arbol').addEventListener('click', abrirArbol);
+      banner.querySelector('.nv-banner-cerrar').addEventListener('click', () => {
+        try { localStorage.setItem(LLAVE_OCULTO, '1'); } catch (e) { /* sin almacenamiento: solo se quita esta vez */ }
+        banner.remove();
+      });
+      pedirArbol().then(pintarTotal).catch(() => { /* sin el número la franja sirve igual */ });
+    }
+
+    // ---------- Nuestro árbol ----------
+
+    let arbol = null;          // lo último que contestó el servidor
+    let arbolPedido = null;    // { promesa, ts }
+    let colorElegido = null;
+
+    function pedirArbol(fresco) {
+      if (!fresco && arbolPedido && Date.now() - arbolPedido.ts < 60000) return arbolPedido.promesa;
+      const promesa = callServer('apiTemporadaArbol', state.token).then((a) => { arbol = a; return a; });
+      arbolPedido = { promesa, ts: Date.now() };
+      promesa.catch(() => { arbolPedido = null; });
+      return promesa;
+    }
+
+    function pintarTotal() {
+      const total = arbol ? arbol.total : 0;
+      document.querySelectorAll('.nv-banner-total').forEach((b) => { b.textContent = total ? '· ' + total : ''; });
+    }
+
+    // Los pisos del árbol (de abajo hacia arriba): [cima, base, medio ancho], en un lienzo de 300 × 330
+    const PISOS = [[156, 272, 128], [112, 214, 100], [72, 160, 74], [40, 108, 46]];
+    let lugaresEsferas = null;
+
+    /** Dónde va cada esfera: filas dentro de la silueta, en un orden revuelto pero siempre el mismo */
+    function lugares() {
+      if (lugaresEsferas) return lugaresEsferas;
+      const medio = (y) => Math.max(0, ...PISOS.filter(([c, b]) => y >= c && y <= b).map(([c, b, a]) => a * (y - c) / (b - c)));
+      const todos = [];
+      for (let y = 70, fila = 0; y <= 258; y += 18, fila++) {
+        const util = medio(y) - 12;
+        if (util < 4) continue;
+        for (let x = -util + (fila % 2 ? 11.5 : 0); x <= util; x += 23) todos.push({ x: 150 + x, y });
+      }
+      let semilla = 20261224;
+      const siguiente = () => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla / 2147483648; };
+      for (let i = todos.length - 1; i > 0; i--) {
+        const j = Math.floor(siguiente() * (i + 1));
+        [todos[i], todos[j]] = [todos[j], todos[i]];
+      }
+      lugaresEsferas = todos;
+      return todos;
+    }
+
+    /** Un piso del árbol con su orilla de ramas y la nieve encima */
+    function piso([cima, base, a], k) {
+      const n = Math.max(3, Math.round(a / 22));
+      let orilla = '', nieveOrilla = '';
+      for (let i = 0; i < n; i++) {
+        const x1 = 150 - a + (2 * a) * (i / n), x2 = 150 - a + (2 * a) * ((i + 1) / n), xm = (x1 + x2) / 2;
+        orilla += `Q${f1(xm)} ${base + 8} ${f1(x2)} ${base}`;
+        nieveOrilla += `${i ? '' : `M${f1(x1 + 2)} ${base - 2}`}Q${f1(xm)} ${base + 5} ${f1(x2 - (i === n - 1 ? 2 : 0))} ${base - 2}`;
+      }
+      return `<path d="M150 ${cima}L${150 - a} ${base}${orilla}Z" fill="url(#nva-piso)"/>` +
+        `<path d="M150 ${cima}L${150 - a} ${base}${orilla}Z" fill="url(#nva-sombra)" opacity="${.5 + k * .1}"/>` +
+        `<path d="${nieveOrilla}" fill="none" stroke="#eef5ff" stroke-width="3.2" stroke-linecap="round" opacity=".92"/>`;
+    }
+
+    /** Una tira de foquitos cruzando un piso, de izquierda a derecha y subiendo un poco */
+    function tiraArbol([cima, base, a], k, desde) {
+      const y1 = base - 14, y2 = base - 34 + (k % 2) * 6;
+      const x1 = 150 - a * .78, x2 = 150 + a * .74;
+      const cy = (y1 + y2) / 2 + 12;
+      let s = `<path d="M${f1(x1)} ${y1}Q150 ${cy} ${f1(x2)} ${y2}" fill="none" stroke="#0b2a1c" stroke-width=".9" opacity=".85"/>`;
+      const n = Math.max(4, Math.round(a / 15));
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const x = (1 - t) * (1 - t) * x1 + 2 * t * (1 - t) * 150 + t * t * x2;
+        const y = (1 - t) * (1 - t) * y1 + 2 * t * (1 - t) * cy + t * t * y2;
+        s += focoMini('nva', desde + i, (desde + i) % 5, x, y + 1.6, 2.3);
+      }
+      return { s, n: n + 1 };
+    }
+
+    /** Un regalo: caja, moño cruzado y lazo */
+    function regalo(x, y, w, h, caja, cinta) {
+      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${caja}"/>` +
+        `<rect x="${x}" y="${y}" width="${w}" height="${h * .28}" fill="#000" opacity=".12"/>` +
+        `<rect x="${x + w / 2 - 2}" y="${y}" width="4" height="${h}" fill="${cinta}"/>` +
+        `<rect x="${x}" y="${y + h * .36}" width="${w}" height="3.4" fill="${cinta}"/>` +
+        `<ellipse cx="${x + w / 2 - 4}" cy="${y - 2}" rx="4.4" ry="2.6" fill="none" stroke="${cinta}" stroke-width="2" transform="rotate(-20 ${x + w / 2 - 4} ${y - 2})"/>` +
+        `<ellipse cx="${x + w / 2 + 4}" cy="${y - 2}" rx="4.4" ry="2.6" fill="none" stroke="${cinta}" stroke-width="2" transform="rotate(20 ${x + w / 2 + 4} ${y - 2})"/>`;
+    }
+
+    /** El árbol completo, con las esferas que hay (y la nueva, que se cuelga con su vaivén) */
+    function arbolSvg(esferas, idNueva) {
+      let defs = defsFocos('nva') +
+        '<linearGradient id="nva-piso" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f8a60"/><stop offset=".5" stop-color="#1d5c42"/><stop offset="1" stop-color="#0d3324"/></linearGradient>' +
+        '<linearGradient id="nva-sombra" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#05170f" stop-opacity="0"/><stop offset="1" stop-color="#05170f" stop-opacity=".55"/></linearGradient>' +
+        '<linearGradient id="nva-tronco" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a5232"/><stop offset="1" stop-color="#3e2614"/></linearGradient>' +
+        '<radialGradient id="nva-suelo"><stop offset="0" stop-color="#f4f8ff"/><stop offset="1" stop-color="#cddcef" stop-opacity="0"/></radialGradient>' +
+        '<radialGradient id="nva-cima"><stop offset="0" stop-color="#fff6d0" stop-opacity=".9"/><stop offset=".4" stop-color="#ffd866" stop-opacity=".35"/><stop offset="1" stop-color="#ffd866" stop-opacity="0"/></radialGradient>' +
+        '<linearGradient id="nva-tapa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9c7a2e"/><stop offset=".5" stop-color="#f3dc9a"/><stop offset="1" stop-color="#9c7a2e"/></linearGradient>';
+      COLORES_ESFERA.forEach((c) => {
+        defs += `<radialGradient id="nva-e-${c.id}" class="nv-e-${c.id}" cx=".36" cy=".32" r=".78">` +
+          '<stop offset="0" style="stop-color:var(--e1)"/><stop offset=".45" style="stop-color:var(--e2)"/><stop offset="1" style="stop-color:var(--e3)"/></radialGradient>';
+      });
+      let s = `<svg viewBox="0 0 300 330" aria-hidden="true"><defs>${defs}</defs>` +
+        '<ellipse cx="150" cy="300" rx="146" ry="20" fill="url(#nva-suelo)"/>' +
+        '<rect x="139" y="262" width="22" height="36" rx="2" fill="url(#nva-tronco)"/>';
+      PISOS.forEach((p, k) => { s += piso(p, k); });
+      let n = 0;
+      PISOS.forEach((p, k) => { const t = tiraArbol(p, k, n); s += t.s; n += t.n; });
+      const slots = lugares();
+      esferas.slice(0, slots.length).forEach((e, i) => {
+        const { x, y } = slots[i];
+        const deseo = e.deseo ? esc(e.deseo) : '';
+        s += `<g class="nv-esfera${e.id === idNueva ? ' nv-nueva' : ''}" transform="translate(${f1(x)} ${y})" data-deseo="${deseo}"${e.mia ? ' data-mia="1"' : ''}>` +
+          '<g class="nv-esfera-cuerpo">' +
+          '<path d="M0 -10.6V-14" stroke="#d9c38a" stroke-width=".7"/>' +
+          (e.mia ? '<circle class="nv-mia-aro" r="10.8"/>' : '') +
+          '<rect x="-2.1" y="-10.6" width="4.2" height="3.2" rx=".7" fill="url(#nva-tapa)"/>' +
+          `<circle r="7.6" fill="url(#nva-e-${esc(e.color || 'rojo')})"/>` +
+          '<path d="M-7.2 1.4Q0 4.4 7.2 1.4" stroke="#fff" stroke-opacity=".3" stroke-width=".8" fill="none"/>' +
+          '<ellipse cx="-2.7" cy="-2.9" rx="2.3" ry="1.4" fill="#fff" opacity=".62" transform="rotate(-35 -2.7 -2.9)"/>' +
+          '</g></g>';
+      });
+      // Regalos al pie
+      s += regalo(70, 276, 34, 24, '#c8283c', '#f3d58a') + regalo(104, 286, 24, 16, '#1f7a4c', '#f7f3ea') +
+        regalo(186, 280, 30, 20, '#2b5fa8', '#dfe7f1') + regalo(216, 288, 22, 14, '#e0b143', '#c8283c');
+      // La estrella de la cima: brilla más mientras más esferas hay
+      const brillo = Math.min(1, .45 + esferas.length / 50).toFixed(2);
+      s += `<g transform="translate(150 30)"><circle r="30" fill="url(#nva-cima)" opacity="${brillo}"/>` +
+        '<g class="nv-rayos" opacity=".55"><path d="M0 -30L1.2 0 0 30-1.2 0ZM-30 0L0 1.2 30 0 0-1.2Z" fill="#fff4cc"/>' +
+        '<path d="M-17 -17L.8 -.8 17 17-.8 .8ZM17 -17L.8 .8-17 17-.8 -.8Z" fill="#fff4cc" opacity=".6"/></g>' +
+        '<path class="nv-estrella-cima" d="M0 -13L3.8 -4.2 13.4 -4 5.9 2 8.4 11.4 0 6.1-8.4 11.4-5.9 2-13.4 -4-3.8 -4.2Z" fill="#ffd866" stroke="#c9921e" stroke-width=".8"/>' +
+        '<path d="M0 -13L3.8 -4.2 13.4 -4 0 0Z" fill="#fff6d0" opacity=".55"/></g>';
+      return s + '</svg>';
+    }
+
+    function abrirArbol() {
+      let fondo = document.getElementById('nv-arbol');
+      if (!fondo) {
+        document.body.insertAdjacentHTML('beforeend',
+          '<div class="modal-backdrop nv-deco" id="nv-arbol">' +
+          '<div class="modal-card nv-arbol" role="dialog" aria-modal="true" aria-labelledby="nv-arbol-titulo">' +
+          `<div class="nv-arbol-luces nv-guirnalda nv-guirnalda-clara" aria-hidden="true"></div>${nieve(34)}` +
+          '<button type="button" class="nv-arbol-cerrar" aria-label="Cerrar">×</button>' +
+          '<h3 id="nv-arbol-titulo">Nuestro árbol</h3>' +
+          '<p class="nv-arbol-sub">Cuelga una esfera con un buen deseo para el equipo. Aquí solo se ve el deseo, nunca quién lo escribió.</p>' +
+          '<div class="nv-arbol-escena"><div class="nv-arbol-svg"></div><div class="nv-arbol-tip" hidden></div></div>' +
+          '<div class="nv-arbol-total" aria-live="polite"></div>' +
+          '<form class="nv-arbol-form"><div class="nv-colores" role="radiogroup" aria-label="Color de tu esfera">' +
+          COLORES_ESFERA.map((c) => `<button type="button" role="radio" class="nv-color nv-e-${c.id}" data-color="${c.id}" aria-checked="false" title="${c.nombre}" aria-label="${c.nombre}"></button>`).join('') +
+          '</div><div class="nv-arbol-fila"><input type="text" maxlength="80" autocomplete="off" placeholder="Tu buen deseo para el equipo (opcional)" aria-label="Tu buen deseo para el equipo">' +
+          '<button type="submit" class="nv-arbol-colgar">Colgar mi esfera</button></div></form>' +
+          '<p class="nv-arbol-nota"></p>' +
+          '<div class="nv-arbol-lista"></div></div></div>');
+        fondo = document.getElementById('nv-arbol');
+        guirnaldaLuces(fondo.querySelector('.nv-arbol-luces'), { paso: 26, comba: 6 });
+        fondo.addEventListener('click', (ev) => {
+          if (ev.target === fondo || ev.target.closest('.nv-arbol-cerrar')) cerrarArbol();
+          const quitar = ev.target.closest('[data-nv-quitar]');
+          if (quitar) quitarEsfera(quitar.dataset.nvQuitar);
+          const color = ev.target.closest('[data-color]');
+          if (color) { colorElegido = color.dataset.color; pintarColores(); }
+        });
+        fondo.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarArbol(); });
+        fondo.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); colgarEsfera(); });
+        // El deseo de cada esfera, al pasar el mouse (o tocarla)
+        const escena = fondo.querySelector('.nv-arbol-escena');
+        const tip = fondo.querySelector('.nv-arbol-tip');
+        escena.addEventListener('pointerover', (ev) => {
+          const e = ev.target.closest('.nv-esfera');
+          if (!e || !e.dataset.deseo) { tip.hidden = true; return; }
+          const r = e.getBoundingClientRect(), base = escena.getBoundingClientRect();
+          tip.textContent = e.dataset.deseo;
+          tip.style.left = (r.left + r.width / 2 - base.left) + 'px';
+          tip.style.top = (r.top - base.top) + 'px';
+          tip.hidden = false;
+        });
+        escena.addEventListener('pointerleave', () => { tip.hidden = true; });
+      }
+      fondo.hidden = false;
+      pintarArbol();
+      pedirArbol(true).then(() => pintarArbol()).catch((err) => {
+        fondo.querySelector('.nv-arbol-total').textContent = 'No se pudo abrir el árbol: ' + ((err && err.message) || err);
+      });
+      setTimeout(() => fondo.querySelector('input').focus(), 50);
+    }
+
+    function cerrarArbol() {
+      const fondo = document.getElementById('nv-arbol');
+      if (fondo) fondo.hidden = true;
+    }
+
+    function pintarColores() {
+      document.querySelectorAll('#nv-arbol .nv-color').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === colorElegido)));
+    }
+
+    function pintarArbol(idNueva) {
+      const fondo = document.getElementById('nv-arbol');
+      if (!fondo || fondo.hidden) return;
+      const a = arbol;
+      const total = fondo.querySelector('.nv-arbol-total');
+      const nota = fondo.querySelector('.nv-arbol-nota');
+      const boton = fondo.querySelector('.nv-arbol-colgar');
+      const input = fondo.querySelector('input');
+      fondo.querySelector('.nv-arbol-svg').innerHTML = arbolSvg(a ? a.esferas : [], idNueva);
+      if (!a) { total.textContent = 'Encendiendo el árbol…'; return; }
+      if (!colorElegido) colorElegido = a.mia ? a.mia.color : COLORES_ESFERA[a.total % COLORES_ESFERA.length].id;
+      pintarColores();
+      total.innerHTML = `<b>${a.total}</b>${a.total === 1 ? 'esfera en el árbol' : 'esferas en el árbol'}`;
+      boton.disabled = !a.abierto;
+      boton.textContent = a.mia ? 'Cambiar mi esfera' : 'Colgar mi esfera';
+      if (a.mia && document.activeElement !== input && !input.value) input.value = a.mia.deseo;
+      nota.innerHTML = !a.abierto ? 'El árbol está cerrado.'
+        : a.mia ? 'Tu esfera ya está colgada (la del aro dorado). <button type="button" class="nv-arbol-quitar" data-nv-quitar="' + esc(a.mia.id) + '">Quitar mi esfera</button>'
+        : 'Una esfera por persona; el color y el deseo se pueden cambiar después.';
+      // Los deseos, los más nuevos primero; sin deseo cuentan en el árbol pero no salen aquí
+      fondo.querySelector('.nv-arbol-lista').innerHTML = a.esferas.filter((e) => e.deseo).reverse().map((e) =>
+        `<span class="nv-deseo${e.mia ? ' nv-mio' : ''}"><span class="nv-mini-esfera nv-e-${esc(e.color)}" aria-hidden="true"></span>${esc(e.deseo)}` +
+        (e.mia || a.moderar ? `<button type="button" data-nv-quitar="${esc(e.id)}" title="${e.mia ? 'Quitar mi esfera' : 'Quitar (moderación)'}" aria-label="Quitar">×</button>` : '') +
+        '</span>').join('');
+      pintarTotal();
+    }
+
+    async function colgarEsfera() {
+      const fondo = document.getElementById('nv-arbol');
+      const boton = fondo.querySelector('.nv-arbol-colgar');
+      const antes = arbol && arbol.mia ? arbol.mia : null;
+      boton.disabled = true;
+      try {
+        arbol = await callServer('apiTemporadaArbolColgar', state.token, fondo.querySelector('input').value, colorElegido);
+        arbolPedido = { promesa: Promise.resolve(arbol), ts: Date.now() };
+        // Se cuelga de nuevo (con su vaivén) si es nueva o cambió de color
+        const mia = arbol.mia;
+        pintarArbol(mia && (!antes || antes.color !== mia.color) ? mia.id : null);
+        rafaga(boton);
+      } catch (err) {
+        Notificar.error('No se pudo colgar la esfera: ' + ((err && err.message) || err));
+      } finally {
+        boton.disabled = !(arbol && arbol.abierto);
+      }
+    }
+
+    async function quitarEsfera(id) {
+      const propia = arbol && arbol.mia && arbol.mia.id === id;
+      const ok = await Confirmar.pedir({
+        titulo: propia ? '¿Quitar tu esfera?' : '¿Quitar esta esfera del árbol?',
+        mensaje: propia ? 'Puedes volver a colgarla cuando quieras.' : 'Se quita para todos. Quien la colgó puede volver a colgarla.',
+        textoConfirmar: 'Quitar',
+      });
+      if (!ok) return;
+      try {
+        arbol = await callServer('apiTemporadaArbolQuitar', state.token, id);
+        arbolPedido = { promesa: Promise.resolve(arbol), ts: Date.now() };
+        const input = document.querySelector('#nv-arbol input');
+        if (propia && input) input.value = '';
+        pintarArbol();
+      } catch (err) {
+        Notificar.error('No se pudo quitar la esfera: ' + ((err && err.message) || err));
+      }
+    }
+
+    // ---------- Sus opciones, en el panel de Apariencia (el engrane de la barra) ----------
+
+    const abierta = () => Temporada.servidor() === 'navidad';
+    let contenedorOpciones = null;
+
+    /** Pinta "Navidad e invierno" en cont (su hueco en el engrane) mientras está abierta. Dice si pintó algo. */
+    function opciones(cont) {
+      if (cont && cont !== contenedorOpciones) {
+        contenedorOpciones = cont;
+        cont.addEventListener('input', (ev) => {
+          const el = ev.target.closest('[data-nv-pref]');
+          if (!el) return;
+          cambiarPref({ [el.dataset.nvPref]: el.type === 'checkbox' ? el.checked : Number(el.value) });
+          actualizarOpciones();   // en su lugar: volver a pintar soltaría el rango a medio arrastre
+        });
+        cont.addEventListener('click', (ev) => {
+          const segmento = ev.target.closest('[data-nv-segmento]');
+          if (segmento) { cambiarPref({ [segmento.dataset.nvSegmento]: segmento.dataset.valor }); actualizarOpciones(); }
+          if (ev.target.closest('[data-nv-restablecer]')) { cambiarPref(PREF_BASE); actualizarOpciones(); }
+        });
+      }
+      return pintarOpciones();
+    }
+
+    function pintarOpciones() {
+      const p = contenedorOpciones;
+      if (!p) return false;
+      if (!abierta()) { p.innerHTML = ''; return false; }
+      prepararFondos();
+      const casilla = (clave, texto) =>
+        `<label class="nv-panel-fila"><span>${texto}</span><input type="checkbox" data-nv-pref="${clave}"${pref[clave] ? ' checked' : ''}></label>`;
+      const rango = (clave, texto, lista) =>
+        `<label class="nv-panel-rango"><span>${texto} <b>${lista[pref[clave]] ? lista[pref[clave]].nombre : ''}</b></span>` +
+        `<input type="range" min="0" max="${lista.length - 1}" step="1" value="${pref[clave]}" data-nv-pref="${clave}" aria-label="${texto}"></label>`;
+      const segmento = (clave, texto, lista) =>
+        `<div class="nv-panel-grupo"><span>${texto}</span><div class="nv-segmento" role="radiogroup" aria-label="${texto}">` +
+        lista.map((o) => `<button type="button" role="radio" data-nv-segmento="${clave}" data-valor="${o.id}" aria-checked="${pref[clave] === o.id}">${o.nombre}</button>`).join('') +
+        '</div></div>';
+      p.innerHTML = '<h3 class="ap-subtitulo nv-panel-titulo"><span class="nv-nochebuena-mini"></span>Navidad e invierno</h3><div class="nv-panel">' +
+        casilla('mostrar', 'Ver la decoración') +
+        `<div class="nv-panel-opciones" aria-disabled="${!pref.mostrar}">` +
+        segmento('luces', 'Luces', LUCES) +
+        segmento('colores', 'Color de las luces', TONOS) +
+        rango('nieve', 'Nieve', NIEVES) +
+        rango('velocidad', 'Velocidad de la nieve', VELOCIDADES) +
+        casilla('destellos', 'Destellos al guardar') +
+        '</div>' +
+        '<div class="nv-panel-pie"><p class="nv-panel-nota">Solo cambia en tu pantalla.</p>' +
+        '<button type="button" class="nv-panel-enlace" data-nv-restablecer>Restablecer</button></div></div>';
+      return true;
+    }
+
+    /** Pone los controles y sus etiquetas como está pref, sin rehacer la sección */
+    function actualizarOpciones() {
+      const p = contenedorOpciones;
+      if (!p) return;
+      const listas = { nieve: NIEVES, velocidad: VELOCIDADES };
+      p.querySelectorAll('[data-nv-pref]').forEach((el) => {
+        const clave = el.dataset.nvPref;
+        if (el.type === 'checkbox') { el.checked = !!pref[clave]; return; }
+        el.value = pref[clave];
+        const etiqueta = el.closest('.nv-panel-rango').querySelector('b');
+        const opcion = listas[clave][pref[clave]];
+        if (etiqueta) etiqueta.textContent = opcion ? opcion.nombre : '';
+      });
+      p.querySelectorAll('[data-nv-segmento]').forEach((b) => b.setAttribute('aria-checked', String(pref[b.dataset.nvSegmento] === b.dataset.valor)));
+      const grupo = p.querySelector('.nv-panel-opciones');
+      if (grupo) grupo.setAttribute('aria-disabled', String(!pref.mostrar));
+    }
+
+    // ---------- Lo que corre ----------
+
+    function decorar() {
+      if (!activa()) {
+        document.querySelectorAll('.nv-deco').forEach((el) => el.remove());
+        return;
+      }
+      prepararFondos();
+      const topbar = document.querySelector('.topbar');
+      if (topbar && !topbar.querySelector('.nv-barra-luces')) {
+        topbar.insertAdjacentHTML('beforeend', '<div class="nv-barra-luces nv-guirnalda nv-deco" aria-hidden="true"></div>');
+        guirnaldaLuces(topbar.querySelector('.nv-barra-luces'), { paso: 30, comba: 7 });
+      }
+      const menu = document.getElementById('sidebar');
+      if (menu && !menu.querySelector('.nv-menu-luces')) decorarMenu(menu);
+      const hero = document.querySelector('.login-hero');
+      if (hero && !hero.querySelector('.nv-login')) decorarLogin(hero);
+      const carga = document.getElementById('loading-screen');
+      if (carga && !carga.querySelector('.nv-carga-luces')) decorarCarga(carga);
+      const principal = document.getElementById('main');
+      if (principal && !principal.querySelector(':scope > .nv-nevada')) {
+        principal.insertAdjacentHTML('beforeend', '<div class="nv-nevada nv-deco" aria-hidden="true"></div>');
+        if (!nevadaEnMarcha) { nevadaEnMarcha = true; programarNevada(azar(1500, 3000)); }
+      }
+      const kpis = document.getElementById('dash-kpis');
+      if (kpis && !document.querySelector('.nv-banner') && !bannerOculto()) decorarInicio(kpis);
+    }
+
+    Temporada.registrar('navidad', {
+      nombre: 'Navidad e invierno',
+      icono: '❄',
+      visible: () => !!pref.mostrar,
+      // Quien la abre para todos la quiere ver: si la tenía apagada en su pantalla, se le prende
+      encenderParaMi: () => { if (!pref.mostrar) cambiarPref({ mostrar: true }); },
+      decorar,
+      revisarExitos,
+      opciones,
+      mensajes: ['Encendiendo las luces…', 'Colgando las esferas…', 'Llenando la piñata…', 'Calentando el ponche…'],
+    });
+  })();
+</script>

@@ -63,6 +63,8 @@ const CajasChicasService = (function () {
     modulo: 'caja-chica',
     // Arqueos la necesita para elegir la caja: la lee toda la familia (Arqueos y Caja Chica)
     referencia: true,
+    // Y Gestión de Activos, que también se arma con esta lista (Capital Humano solo tiene esa pantalla, 4-dic)
+    leenTambien: ['gestion-activos'],
     nombre: 'la caja chica',
     libro: () => Config.SPREADSHEET_IDS.VEHICULOS(),
     hoja: 'CAJAS CHICAS',

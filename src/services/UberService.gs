@@ -35,6 +35,8 @@ const UberService = (function () {
     hoja: 'UBER',
     // ID PERSONA de quien se capturó, calculado de su nombre (CapitalHumano.LIGAS)
     persona: true,
+    // Gestión de Activos también se arma con esta lista: la lee quien solo tiene esa pantalla (Capital Humano, 4-dic)
+    leenTambien: ['gestion-activos'],
     // ID PERSONA: Gestión de Activos cruza por él lo que no coincide por nombre (usuario, 12-nov)
     columnas: COLUMNAS_LISTA.concat('ID PERSONA'),
     fila: (r) => {

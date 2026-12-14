@@ -42,7 +42,9 @@ const LineasEscritura = (function () {
 
   // Columna de la hoja vieja (como la manda el formulario) → columna de la hoja nueva
   const A_EQUIPO = { 'EQUIPO': 'MODELO', 'COLOR': 'COLOR', 'IMEI': 'IMEI', 'ACCESORIOS': 'ACCESORIOS', 'PIN EQUIPO': 'PIN EQUIPO', 'PATRON': 'PATRON',
-    'CONTRASEÑA MODEM': 'CONTRASEÑA MODEM', 'ESTATUS EQUIPO': 'ESTATUS EQUIPO', 'NUCO': 'NUCO', 'PIN WHATSAPP': 'PIN WHATSAPP' };
+    'CONTRASEÑA MODEM': 'CONTRASEÑA MODEM', 'ESTATUS EQUIPO': 'ESTATUS EQUIPO', 'NUCO': 'NUCO', 'PIN WHATSAPP': 'PIN WHATSAPP',
+    // Corregir equipo (usuario, 30-nov): CELULAR, MODEM o CAMARA; el TIPO del registro sale de aquí y del tipo de línea
+    'TIPO DE EQUIPO': 'TIPO DE EQUIPO' };
   const A_LINEA = { 'NUMERO TELEFONO': 'NUMERO TELEFONO', 'NUMERO SIM': 'NUMERO SIM', 'COMPAÑIA': 'COMPAÑIA',
     'RAZON SOCIAL': 'RAZON SOCIAL', 'ESTATUS LINEA': 'ESTATUS LINEA', 'TIPO DE LINEA': 'TIPO DE LINEA' };
   const A_ADENDUM = ['COSTO PLAN', 'INICIO PLAN', 'FIN PLAN'];
