@@ -341,6 +341,7 @@
     const T = Vehiculos.contexto();
     const { abrirFichaVehiculo, alAbrirPestanaVehiculo, cerrarFichaVehiculo, mostrarPestanaFichaVehiculo } = T.de('ficha');
     const { cerrarVerRegistroFicha } = T.de('registros');
+    const { abrirModalPrestamos } = T.de('prestamos');
     const { abrirAgregarHolograma, abrirAgregarIncidencia, abrirAgregarInspeccion, abrirAgregarSensor,
       abrirAgregarVerificacion, abrirCapturaVehiculo, cerrarCapturaVehiculo } = T.de('capturas');
     Tabs.iniciar(document.getElementById('view-container'));
@@ -806,6 +807,28 @@
         tabla.setFiltro(cfg.campo, yaActivo ? null : { op: 'igual', v1: cfg.valor });
       });
     });
+    // "En préstamo (responsivas)": NO es un filtro de esta tabla (ver KPI_FILTRO_VEHICULOS arriba)
+    // -- abre el panel de Préstamos Vehiculares (app-vehiculos-prestamos.html). Sin permiso de
+    // 'vehiculos.responsiva', la tarjeta ni se pinta (igual que una pestaña de otro módulo, deModulo).
+    const puedeVerPrestamos = puede('vehiculos.responsiva');
+    const tilePrestamosVeh = document.getElementById('veh-stat-en-prestamo-tile');
+    if (puedeVerPrestamos) {
+      tilePrestamosVeh.classList.add('stat-tile-clickable');
+      tilePrestamosVeh.addEventListener('click', () => abrirModalPrestamos());
+    } else {
+      tilePrestamosVeh.hidden = true;
+    }
+    async function actualizarKpiEnPrestamo() {
+      if (!puedeVerPrestamos) return;
+      try {
+        const prestamos = JSON.parse((await callServer('apiListarResponsivasVehicularesPrestamo', state.token)) || '[]');
+        document.getElementById('veh-stat-en-prestamo').textContent =
+          prestamos.filter((r) => r.ESTATUS_PRESTAMO === 'EN PRESTAMO').length;
+      } catch (err) {
+        console.error('No se pudo cargar el conteo de préstamos:', err);
+      }
+    }
+
     function marcarKpiActivo(filtros) {
       filtrosActualesVeh = filtros || {};
       marcarClasesVeh();
@@ -867,6 +890,7 @@
       actualizarKpis(todosLosVehiculos);
       pintarClasesVeh(todosLosVehiculos);
       tabla.setDatos(todosLosVehiculos);
+      actualizarKpiEnPrestamo();   // aparte: no bloquea el pintado de la tabla si tarda o falla
     }
     // Pinta al instante con lo guardado; si del servidor llega algo distinto, se vuelve a pintar (api.html)
     escucharLista('apiListarVehiculosResumen', cargar, document.getElementById('view-container').firstElementChild);

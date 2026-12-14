@@ -135,6 +135,24 @@ const ResponsivaVehicularService = (function () {
   function listarPorFolio(token, folio) {
     return listarPor_(token, 'FOLIO VEHICULO', folio);
   }
+
+  /** Todas las responsivas de tipo Préstamo (cualquier vehículo), más recientes primero -- EN
+   *  PRESTAMO y DEVUELTO juntas, la pantalla filtra por estatus (panel "Préstamos" de la lista
+   *  de Vehículos: el KPI "En préstamo" abre esto, nunca filtra la tabla de vehículos -- el
+   *  ESTATUS del vehículo y el de su préstamo son cosas distintas, a propósito). */
+  function listarPrestamos(token) {
+    Permisos.puedeLeer(token, MODULO);
+    const sheet = hoja_();
+    const { filas, datos } = SheetUtils.leerColumnasDeHoja(sheet, COLUMNAS_RESUMEN);
+    const resultado = [];
+    for (let i = filas - 1; i >= 0; i--) {
+      if (!datos[ID_COLUMN][i]) continue;
+      if (String(datos['TIPO RESPONSIVA'][i] || '').trim().toUpperCase() !== TIPO_PRESTAMO) continue;
+      resultado.push(filaAResumen_(datos, i));
+    }
+    return resultado;
+  }
+
   function listarPor_(token, columna, valor) {
     Permisos.puedeLeer(token, MODULO);
     if (!valor) return [];
@@ -820,7 +838,7 @@ const ResponsivaVehicularService = (function () {
   }
 
   return {
-    listarPorFolio, listarPorVehiculo, buscarPorId, crear, actualizar, eliminar, ligaDeToken, regenerarLiga,
+    listarPorFolio, listarPorVehiculo, listarPrestamos, buscarPorId, crear, actualizar, eliminar, ligaDeToken, regenerarLiga,
     obtenerPendientePorToken, obtenerPendienteJefePorToken, vistaPrevia, completarFirma, completarFirmaJefe,
     devolverPrestamo,
     PLANTILLA,

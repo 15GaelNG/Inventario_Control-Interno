@@ -1,0 +1,96 @@
+<script>
+  /**
+   * app-vehiculos-prestamos.html — Vehículos: panel "Préstamos vehiculares" (todas las
+   * responsivas tipo Préstamo, de cualquier vehículo -- src/api/Responsiva.gs,
+   * apiListarResponsivasVehicularesPrestamo). A propósito NO es un filtro de la tabla de Vehículos: el
+   * ESTATUS del vehículo (Utilitario/No utilitario/…) y el estado de su préstamo son cosas
+   * distintas (usuario, 14-dic-2026) -- este panel es la fuente real de "qué está prestado hoy".
+   * Parte de initVehiculos (fase 6.1b, componentes/partes.html): lo del arranque sale de T y lo
+   * de otras partes se pide con T.de.
+   */
+  Vehiculos.registrar('prestamos', (T) => {
+    const { abrirFichaVehiculo } = T.de('ficha');
+
+    let prestamosCache = null;
+
+    function cerrarModalPrestamos() {
+      document.getElementById('veh-modal-prestamos').hidden = true;
+    }
+
+    async function cargarPrestamos() {
+      const cuerpo = document.getElementById('veh-prestamos-cuerpo');
+      cuerpo.innerHTML = Carga.html('lista', { n: 4 });
+      try {
+        prestamosCache = JSON.parse((await callServer('apiListarResponsivasVehicularesPrestamo', state.token)) || '[]');
+      } catch (err) {
+        cuerpo.innerHTML = '<p class="error-msg">No se pudo cargar: ' + escaparHtml(err.message) + '</p>';
+        return;
+      }
+      pintarPrestamos();
+    }
+
+    async function abrirModalPrestamos() {
+      document.getElementById('veh-modal-prestamos').hidden = false;
+      await cargarPrestamos();
+    }
+
+    function botonesPrestamo_(r, puedeDevolver) {
+      let html = TablaFicha.boton({ texto: 'Ver ficha', icono: 'eye', datos: { prestamoVer: r.ID } });
+      if (puedeDevolver && r.ESTATUS_PRESTAMO === 'EN PRESTAMO') {
+        html += ' ' + TablaFicha.boton({ texto: 'Devolver', icono: 'devolver', titulo: 'Marcar como devuelto', datos: { prestamoDevolver: r.ID } });
+      }
+      return html;
+    }
+
+    function pintarPrestamos() {
+      const filtro = document.getElementById('veh-prestamos-filtro').value;
+      const filas = (prestamosCache || []).filter((r) => !filtro || r.ESTATUS_PRESTAMO === filtro);
+      const puedeDevolver = puedeEditarModulo('vehiculos.responsiva');
+      document.getElementById('veh-prestamos-cuerpo').innerHTML = TablaFicha.html([
+        { t: 'Folio', r: (r) => escaparHtml(r.FOLIO_VEHICULO || '—') },
+        { t: 'Nucco', r: (r) => escaparHtml(r.NUCCO || '—') },
+        { t: 'Responsable', r: (r) => escaparHtml(r.RESPONSABLE || '—') },
+        { t: 'Departamento', r: (r) => escaparHtml(r.DEPARTAMENTO || '—') },
+        { t: 'Fecha', r: (r) => formatearFecha(r.FECHA) },
+        { t: 'Préstamo', r: (r) => badgePrestamo(r) },
+        { t: '', r: (r) => botonesPrestamo_(r, puedeDevolver) },
+      ], filas, { vacio: 'Sin préstamos con ese estatus.' });
+      wirePrestamos_();
+    }
+
+    function wirePrestamos_() {
+      const cuerpo = document.getElementById('veh-prestamos-cuerpo');
+      cuerpo.querySelectorAll('[data-prestamo-ver]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const r = (prestamosCache || []).find((x) => x.ID === btn.dataset.prestamoVer);
+          if (!r) return;
+          cerrarModalPrestamos();
+          abrirFichaVehiculo({ ID_VEHICULO: r.ID_VEHICULO, NUCCO: r.NUCCO, FOLIO: r.FOLIO_VEHICULO }, 'responsiva');
+        });
+      });
+      cuerpo.querySelectorAll('[data-prestamo-devolver]').forEach((btn) => {
+        btn.addEventListener('click', () => devolverPrestamoDesdeModal_(btn.dataset.prestamoDevolver));
+      });
+    }
+
+    async function devolverPrestamoDesdeModal_(id) {
+      try {
+        await callServer('apiDevolverPrestamoVehicular', state.token, id);
+        toastExito('Préstamo devuelto');
+        await cargarPrestamos();
+      } catch (err) {
+        toastError('No se pudo devolver el préstamo: ' + err.message);
+      }
+    }
+
+    document.getElementById('veh-prestamos-cerrar').addEventListener('click', cerrarModalPrestamos);
+    document.getElementById('veh-modal-prestamos').addEventListener('click', (ev) => {
+      if (ev.target === document.getElementById('veh-modal-prestamos')) cerrarModalPrestamos();
+    });
+    document.getElementById('veh-prestamos-filtro').addEventListener('change', pintarPrestamos);
+
+    return {
+      abrirModalPrestamos: abrirModalPrestamos,
+    };
+  });
+</script>

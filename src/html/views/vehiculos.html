@@ -35,6 +35,13 @@
       <div class="stat-icon"><i data-lucide="repeat" class="ico"></i></div>
       <div><div class="stat-value" id="veh-stat-prestamo">0</div><div class="stat-label">Préstamo</div></div>
     </div>
+    <!-- Préstamo Vehicular (Responsiva), independiente del ESTATUS del vehículo de arriba: no
+         filtra esta tabla -- abre el panel de préstamos (usuario, 14-dic: no mezclar un estatus
+         con el otro). -->
+    <div class="stat-tile" id="veh-stat-en-prestamo-tile">
+      <div class="stat-icon"><i data-lucide="file-signature" class="ico"></i></div>
+      <div><div class="stat-value" id="veh-stat-en-prestamo">0</div><div class="stat-label">En préstamo (responsivas)</div></div>
+    </div>
     <div class="stat-tile stat-tile-warn">
       <div class="stat-icon"><i data-lucide="wrench" class="ico"></i></div>
       <div><div class="stat-value" id="veh-stat-fuera-servicio">0</div><div class="stat-label">Fuera de servicio</div></div>
@@ -130,6 +137,32 @@
         <button type="button" class="modal-close" id="veh-ver-registro-cerrar" aria-label="Cerrar"><i data-lucide="x" class="ico"></i></button>
       </div>
       <div class="modal-form-scroll" id="veh-ver-registro-cuerpo"></div>
+    </div>
+  </div>
+
+  <!-- Préstamos Vehiculares (todas las responsivas tipo Préstamo, cualquier vehículo) --
+       abre con el KPI "En préstamo (responsivas)"; no es un filtro de la tabla de arriba. -->
+  <div class="modal-backdrop" id="veh-modal-prestamos" hidden>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="veh-prestamos-titulo">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0" id="veh-prestamos-titulo"><i data-lucide="file-signature" class="ico"></i> Préstamos vehiculares</h3>
+          <p class="modal-subtitle">Responsivas de tipo Préstamo, de cualquier vehículo</p>
+        </div>
+        <button type="button" class="modal-close" id="veh-prestamos-cerrar" aria-label="Cerrar"><i data-lucide="x" class="ico"></i></button>
+      </div>
+      <div class="modal-form-scroll">
+        <div class="form-rejilla" data-columnas="1" style="margin-bottom:12px">
+          <label>Estatus
+            <select id="veh-prestamos-filtro">
+              <option value="EN PRESTAMO" selected>En préstamo</option>
+              <option value="DEVUELTO">Devuelto</option>
+              <option value="">Todos</option>
+            </select>
+          </label>
+        </div>
+        <div id="veh-prestamos-cuerpo"></div>
+      </div>
     </div>
   </div>
 

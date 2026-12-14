@@ -7,6 +7,11 @@
 function apiListarResponsivasVehicularesPorFolio(token, folio) {
   return JSON.stringify(ResponsivaVehicularService.listarPorFolio(token, folio));
 }
+// Todos los Préstamos Vehiculares (cualquier vehículo) -- panel "Préstamos" de la lista de
+// Vehículos (botón del KPI "En préstamo").
+function apiListarResponsivasVehicularesPrestamo(token) {
+  return JSON.stringify(ResponsivaVehicularService.listarPrestamos(token));
+}
 function apiBuscarResponsivaVehicularPorId(token, id) {
   // JSON.stringify — igual que las listas grandes: este registro tiene 47+ columnas y
   // google.script.run pierde objetos grandes de forma intermitente si no viajan como texto.
