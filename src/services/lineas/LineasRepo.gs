@@ -582,7 +582,9 @@ const LineasRepo = (function () {
   function registrarEnMovimientos_(tipo, datos, usuario, ahora, extra) {
     asegurarPestanaApp(TAB.MOV);
     const detalle = extra.detalle || {};
-    let cambios = (detalle.cambios || []).map((c) => ({ campo: c.campo, antes: textoBitacora_(c.antes), despues: textoBitacora_(c.despues) }));
+    // `linea`: de qué línea habla un cambio de NUCO (LineasNucoVinculo, 16-dic)
+    let cambios = (detalle.cambios || []).map((c) => Object.assign({ campo: c.campo, antes: textoBitacora_(c.antes), despues: textoBitacora_(c.despues) },
+      c.linea ? { linea: String(c.linea) } : {}));
     if (tipo === 'ALTA') {
       const v = extra.despues || {};
       // Sin número ni SIM no hay línea: el tipo de línea que trae el formulario por omisión no es un cambio
@@ -1039,6 +1041,18 @@ const LineasRepo = (function () {
     const ORIGEN_VISIBLE = {};
     ORIGEN_VISIBLE[ORIGEN_A_MANO] = 'Nuevo sistema';
     ORIGEN_VISIBLE['MIGRACION'] = 'Migración';
+    // El NUCO de un equipo, para un vínculo viejo que no lo escribió (LineasNucoVinculo): del índice, solo si hace falta
+    let nucosIndice = null;
+    const nucoDe = (idEquipo) => {
+      if (!nucosIndice) {
+        nucosIndice = {};
+        const eq = indice().equipos;
+        const iId = eq.columnas.indexOf('id');
+        const iNuco = eq.columnas.indexOf('nuco');
+        eq.filas.forEach((x) => { if (x[iId]) nucosIndice[String(x[iId])] = x[iNuco] || ''; });
+      }
+      return nucosIndice[idActual(idEquipo)] || nucosIndice[txt(idEquipo)] || '';
+    };
     de(TAB.MOV).forEach((f) => {
       const accion = txt(f['ACCION']) || '';
       const documento = txt(f['DOCUMENTO']) || '';
@@ -1048,7 +1062,8 @@ const LineasRepo = (function () {
       const origen = txt(f['ORIGEN']) || ORIGEN_A_MANO;
       agregar({
         fecha: fecha(f['FECHA']), origen: ORIGEN_VISIBLE[origen] || origen, usuario: String(txt(f['QUIEN']) || '').split(' · ')[0],
-        movimiento: MOVIMIENTO_APP[accion] || accion, comentario: f['COMENTARIO'], ticket: f['TICKET'], cambios: json(f['CAMBIOS'], []),
+        movimiento: MOVIMIENTO_APP[accion] || accion, comentario: f['COMENTARIO'], ticket: f['TICKET'],
+        cambios: LineasNucoVinculo.paraVista(accion, f['ID EQUIPO'], f['ID LINEA'], json(f['CAMBIOS'], []), ids, nucoDe),
         refTipo: refTipo, refId: documento || null,
       });
     });
