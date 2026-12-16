@@ -208,18 +208,24 @@ const LineasAcciones = (function () {
     if (anteriorEnCurso && may(anterior) !== 'CANCELACION') LineasResguardos.exigirSinCancelacion(fE);
     let numeroNuevo = '';
     let desde = '';
+    // De qué NUCO salió y a cuál llegó cada línea que se mueve: lo enseña el historial de la línea (usuario, 16-dic)
+    const nucos = [];
+    let lineaQueLlega = lineaFila ? txt(col(lineaFila, 'ID LINEA')) || txt(lineaFila['ID']) : '';
+    let nucoDeDonde = '';
     if (lineaFila) {
       if (txt(lineaFila['ID']) === txt(fE['ID'])) throw new Error('La línea ya está en ' + nombre + '.');
       numeroNuevo = txt(col(lineaFila, 'NUMERO TELEFONO'));
       if (!numeroNuevo) throw new Error('La línea no tiene número: se vincula por su número.');
       if (LineasRepo.TIPOS_CON_EQUIPO[may(col(lineaFila, 'TIPO'))]) {
         // Cambiar de equipo: la línea deja su equipo (no si ese equipo está por recibir en el panel de Pau; usuario, 22 y 28-oct)
-        desde = 'NUCO ' + (LineasUtil.nucoVisible(col(lineaFila, 'NUCO')) || '');
+        nucoDeDonde = LineasUtil.nucoVisible(col(lineaFila, 'NUCO')) || '';
+        desde = 'NUCO ' + nucoDeDonde;
         if (LineasResguardos.porRecibirEnPanel(lineaFila)) throw new Error(desde + ' está por recibir en Resguardos y cancelaciones: su línea no se pasa a otro equipo.');
         const s = LineasEscritura.separarLinea(lineaFila, ahora);
         s.campos.forEach((c) => campos.push(c));
         s.refs.forEach((x) => refs.push(x));
         tocados.push(txt(lineaFila['ID']), s.idLinea);
+        lineaQueLlega = s.idLinea;
       } else if (may(col(lineaFila, 'ESTATUS LINEA')) !== 'DISPONIBLE') {
         throw new Error('La línea ' + numeroNuevo + ' está en ' + (may(col(lineaFila, 'ESTATUS LINEA')) || 'blanco') +
           ': solo se vinculan líneas DISPONIBLE (quítale el responsable en Corregir).');
@@ -233,8 +239,10 @@ const LineasAcciones = (function () {
       s.campos.forEach((c) => campos.push(c));
       s.refs.forEach((x) => refs.push(x));
       tocados.push(s.idLinea);
+      nucos.push(LineasNucoVinculo.cambio(s.idLinea, nuco, ''));
       if (may(anterior) === 'CANCELACION' && !anteriorEnCurso) anteriorACancelar = s.idLinea;
     }
+    if (lineaFila) nucos.push(LineasNucoVinculo.cambio(lineaQueLlega, nucoDeDonde, nuco));
     if (lineaFila) {
       // La misma escritura que ponerle línea a un equipo en Editar (LineasEscritura.lineaParaEquipo_): la encuentra por
       // su número, cierra su asignación de suelta y queda en la del equipo, con el estatus que le toca
@@ -247,7 +255,7 @@ const LineasAcciones = (function () {
     LineasRepo.registrarMovimiento(accion, { motivo: comentario, ticket: ticket }, usuario, ahora, {
       refs: refs, nuco: nuco, numero: numeroNuevo || numeroAnterior,
       antes: { numero: numeroAnterior }, despues: { numero: numeroNuevo },
-      detalle: { cambios: campos, desde: desde || undefined, anteriorACancelacion: !!anteriorACancelar || undefined },
+      detalle: { cambios: nucos.concat(campos), desde: desde || undefined, anteriorACancelacion: !!anteriorACancelar || undefined },
     });
     return { tocados: tocados, anteriorACancelar: anteriorACancelar, nuco: nuco };
   }

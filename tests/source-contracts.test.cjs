@@ -2685,8 +2685,9 @@ test('Historial único (paso 3): MOVIMIENTOS un renglón por acción, ediciones 
       { ID: 'MVT-3', FECHA: d('2026-10-04T10:00:00'), ACCION: 'EDICION', 'ID EQUIPO': 'EQU-00000001CCCCCC', COMENTARIO: 'X', CAMBIOS: '' },
     ],
   };
-  const Repo = new Function('LineasUtil', 'LineasDatos', 'LineasChecklist', 'Utilities', read('src/services/lineas/LineasRepo.gs') + '\nreturn LineasRepo;')(
-    Util, datosDePrueba_(hojas), { puntos: () => [] }, { formatDate: (f) => f.toISOString().slice(0, 10) });
+  const NucoVinculo = new Function(read('src/services/lineas/LineasNucoVinculo.gs') + '\nreturn LineasNucoVinculo;')();
+  const Repo = new Function('LineasUtil', 'LineasDatos', 'LineasChecklist', 'Utilities', 'LineasNucoVinculo', read('src/services/lineas/LineasRepo.gs') + '\nreturn LineasRepo;')(
+    Util, datosDePrueba_(hojas), { puntos: () => [] }, { formatDate: (f) => f.toISOString().slice(0, 10) }, NucoVinculo);
   const h = Repo.historialDeRegistro('EQU-00000000AAAAAA', true).eventos;
   assert.deepEqual(h.map((e) => e.movimiento), ['Resguardo', 'Reasignación', 'Cambio de estatus']);
   // De ese momento: después del resguardo, sin persona; después de la reasignación, ANA en USO; después de la edición, LUIS
