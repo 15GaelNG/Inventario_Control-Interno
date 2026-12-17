@@ -452,3 +452,34 @@ test('PIN EQUIPO «NO APLICA» (SIN BLOQUEO) se guarda tal cual; los demás «no
   t.agregar({ 'TIPO': 'EQUIPO', 'NUCO': '0099', 'EQUIPO': 'MOTO', 'IMEI': '999', 'PIN EQUIPO': 'NO APLICA', 'ESTATUS EQUIPO': 'DISPONIBLE' });
   assert.strictEqual(t.hojas.EQUIPOS.find((e) => e['NUCO'] === '0099')['PIN EQUIPO'], 'NO APLICA');
 });
+// Líneas, 17-dic: la suelta mandada a cancelación se quedaba con su último responsable («sigue a su equipo», y no tiene)
+test('la línea suelta EN PROCESO DE CANCELACION queda en resguardo, sin persona; la que está en su equipo sigue con él', () => {
+  const t = cargar(BASE);
+  const ubicacion = { 'DEPARTAMENTO': 'DISPONIBLE', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'GALINDAS' };
+  const r = t.guardar('LIN-C', Object.assign({ 'ESTATUS LINEA': 'EN PROCESO DE CANCELACION' }, ubicacion));
+  assert.ok(t.hojas.ASIGNACIONES[2]['FECHA FIN'], 'se cierra la asignación con persona');
+  const nueva = t.vigentes().find((a) => a['ID LINEA'] === 'LIN-C');
+  assert.strictEqual(nueva['TIPO'], 'RESGUARDO');
+  assert.strictEqual(nueva['RESPONSABLE'], '');
+  assert.strictEqual(nueva['DEPARTAMENTO'], 'DISPONIBLE');
+  assert.strictEqual(nueva['OFICINA / DESARROLLO'], 'GALINDAS');
+  assert.ok(r.campos.some((c) => c.campo === 'RESPONSABLE' && c.antes === 'LUIS' && c.despues === ''), 'el historial dice de quién era');
+  assert.strictEqual(t.hojas.LINEAS[2]['NUMERO TELEFONO'], '4461456538', 'los datos de la línea se quedan');
+  // Con equipo: la línea en cancelación sigue en la asignación de su equipo, con su persona
+  t.olvidar();
+  t.guardar('EQU-1', { 'ESTATUS LINEA': 'EN PROCESO DE CANCELACION' });
+  const delEquipo = t.vigentes().find((a) => a['ID EQUIPO'] === 'EQU-1');
+  assert.strictEqual(delEquipo['ID LINEA'], 'LIN-A');
+  assert.strictEqual(delEquipo['RESPONSABLE'], 'DANAE');
+});
+
+test('la suelta que ya estaba EN PROCESO DE CANCELACION con persona: al guardarle la ubicación pasa a resguardo (la corrección del 17-dic)', () => {
+  const base = JSON.parse(JSON.stringify(BASE));
+  base.LINEAS[2]['ESTATUS LINEA'] = 'EN PROCESO DE CANCELACION';
+  const t = cargar(base);
+  t.guardar('LIN-C', { 'DEPARTAMENTO': 'DISPONIBLE', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'GALINDAS' });
+  const nueva = t.vigentes().find((a) => a['ID LINEA'] === 'LIN-C');
+  assert.strictEqual(nueva['TIPO'], 'RESGUARDO');
+  assert.strictEqual(nueva['RESPONSABLE'], '');
+  assert.strictEqual(t.hojas.LINEAS[2]['ESTATUS LINEA'], 'EN PROCESO DE CANCELACION');
+});

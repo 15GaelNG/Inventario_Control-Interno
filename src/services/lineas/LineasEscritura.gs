@@ -103,7 +103,7 @@ const LineasEscritura = (function () {
 
   /**
    * Dónde vive una parte con ese estatus: PERSONA, RESGUARDO, NINGUNA, SIGUE (la línea en proceso de cancelación
-   * sigue con su equipo) o null (estatus viejo que no lo dice). Mismas reglas que la migración (ESTRUCTURA_CLASE).
+   * sigue con su equipo; suelta, queda en RESGUARDO: `guardar`) o null (estatus viejo que no lo dice). Mismas reglas que la migración (ESTRUCTURA_CLASE).
    */
   function clase_(parte, estatus) {
     const e = may(estatus);
@@ -349,7 +349,9 @@ const LineasEscritura = (function () {
     if (l) {
       const k = 'ESTATUS LINEA' in pL ? clase_('linea', pL['ESTATUS LINEA'])
         : (clase_('linea', l['ESTATUS LINEA']) === 'SIGUE' ? 'SIGUE' : null);
-      cL = k === 'SIGUE' ? (e && (cE === 'PERSONA' || cE === 'RESGUARDO') ? cE : claseActual) : (k || claseActual);
+      // SIGUE es seguir a su equipo; la línea suelta no tiene a quién seguir y queda guardada, sin persona (ESTRUCTURA_CLASE;
+      // 17-dic: una suelta mandada a cancelación conservaba a su último responsable)
+      cL = k === 'SIGUE' ? (!e ? 'RESGUARDO' : (cE === 'PERSONA' || cE === 'RESGUARDO') ? cE : claseActual) : (k || claseActual);
     }
     const g = grupos_(!!e, cE, !!l, cL);
     const clases = Object.keys(g);

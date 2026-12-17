@@ -132,6 +132,12 @@ está en el plan de la reestructura y los pendientes en la lista maestra, ambos 
   suelta) y la ficha de esa línea lo enseña primero («NUCO 1664 → —»); la del equipo no. Los renglones de antes se
   deducen del orden de ID EQUIPO / ID LINEA con el NUCO de hoy del índice (validado contra ASIGNACIONES: 85/85 en prod,
   28/28 en el DEV). Prueba: `tests/lineas-nuco-vinculo.test.cjs`.
+  **La suelta en cancelación, sin responsable** (17-dic, Líneas: «que se borren los datos del último responsable y solo
+  se llenen Departamento DISPONIBLE, Sede QRO, Oficina GALINDAS»): EN PROCESO DE CANCELACION «sigue a su equipo»
+  (`clase_` → SIGUE), y la suelta, que no tiene equipo, se quedaba en su asignación con persona. Ahora queda en una de
+  resguardo (`LineasEscritura.guardar`) y «Mandar a cancelación» le pone `LineasResguardos.UBICACION_CANCELACION`; la que
+  sigue en su equipo no cambia. Las de antes (2 en prod el 17-dic): `lineasCancelacionSueltasRevisar()` /
+  `lineasCancelacionSueltasAplicar('SI, EN PROD')` en `LineasCancelacionSueltas.gs`.
   **Equipo en el panel** (22-oct, `b3269f6`; `LineasAcciones.aplicarVinculo_`): un equipo por recibir o en resguardo
   (`LineasResguardos.enPanel`) no se vincula, no cambia de línea ni se desvincula («NUCO 0035 está en Resguardos y
   cancelaciones.»), y la línea de un equipo en el panel no pasa a otro NUCO; igual que la Responsiva (usuario, 22-oct: «Bloquear»).

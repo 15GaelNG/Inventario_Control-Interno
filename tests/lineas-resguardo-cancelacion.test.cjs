@@ -1069,3 +1069,33 @@ test('Mandar a resguardo deja el área en blanco, como el resto de los datos de 
   t.R.mandar(['EQU-7'], { comentario: 'a resguardo', porEquipo: { 'EQU-7': pedido('RESGUARDO') } }, usuario);
   assert.equal(t.tablas['LINEAS TELEFONICAS'][0]['AREA'], '');
 });
+
+// Líneas, 17-dic: «cuando se le dé a una línea cancelar, se borren los datos del último responsable y solo se llenen
+// Departamento DISPONIBLE, Sede QRO, Oficina GALINDAS»
+test('Mandar a cancelación: la suelta queda DISPONIBLE · QUERETARO · GALINDAS; la que sigue en su equipo no cambia de lugar', () => {
+  const suelta = { 'ID': 'LIN-1', 'ID EQUIPO': '', 'ID LINEA': 'LIN-1', 'TIPO': 'LINEA', 'NUMERO TELEFONO': '4421034888', 'ESTATUS LINEA': 'USO',
+    'FIN PLAN': '23/08/2026', 'RESPONSABLE': 'DIANA', 'DEPARTAMENTO': 'ADMINISTRACION OOAM', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'BQ2' };
+  const conEquipo = equipo('EQU-7', '0070', 'USO', { 'ID EQUIPO': 'EQU-7', 'ID LINEA': 'LIN-7', 'TIPO': 'EQUIPO + SIM', 'NUMERO TELEFONO': '4425550007',
+    'ESTATUS LINEA': 'USO', 'RESPONSABLE': 'ANA' });
+  const t = cargar([suelta, conEquipo], []);
+  t.R.mandarCancelacion(['LIN-1', 'EQU-7'], { motivoCancelacion: 'LINEA VENCIDA', comentario: 'ya no se usa' }, usuario);
+  const [deSuelta, deEquipo] = t.escritas.registros;
+  assert.deepEqual(deSuelta.cambios, { 'ESTATUS LINEA': 'EN PROCESO DE CANCELACION', 'DEPARTAMENTO': 'DISPONIBLE', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'GALINDAS' });
+  assert.deepEqual(deEquipo.cambios, { 'ESTATUS LINEA': 'EN PROCESO DE CANCELACION' }, 'el colaborador se queda con el teléfono y su línea');
+  // El renglón de Cancelaciones dice dónde quedó, no dónde estaba
+  const [r1, r2] = t.tablas.APP_RESGUARDOS;
+  assert.deepEqual([r1.DEPARTAMENTO, r1.SEDE, r1.OFICINA], ['DISPONIBLE', 'QUERETARO', 'GALINDAS']);
+  assert.deepEqual([r2.DEPARTAMENTO, r2.SEDE, r2.OFICINA], ['VENTAS', 'MERIDA', 'ALMACEN']);
+  assert.deepEqual(t.R.UBICACION_CANCELACION, { 'DEPARTAMENTO': 'DISPONIBLE', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'GALINDAS' });
+});
+
+test('la corrección de las sueltas que ya estaban en cancelación con responsable: revisar no escribe; aplicar pide la confirmación en PROD', () => {
+  const fuente = read('src/services/lineas/LineasCancelacionSueltas.gs');
+  assert.match(fuente, /function lineasCancelacionSueltasRevisar\(\) \{\n  soloEditor_\(\);\n  return lineasCancelacionSueltas_\(false\);/);
+  assert.match(fuente, /function lineasCancelacionSueltasAplicar\(confirmacion\) \{\n  soloEditor_\(\);\n  if \(String\(Config\.ENTORNO \|\| ''\)\.toUpperCase\(\) === 'PROD' && confirmacion !== 'SI, EN PROD'\)/);
+  // Solo sueltas EN PROCESO DE CANCELACION con persona; escribe por LineasRepo y deja su EDICION en el historial
+  assert.match(fuente, /!txt\(f\['ID EQUIPO'\]\) && txt\(f\['ID LINEA'\]\) &&\n    txt\(LineasUtil\.col\(f, 'ESTATUS LINEA'\)\)\.toUpperCase\(\) === 'EN PROCESO DE CANCELACION'/);
+  assert.match(fuente, /LineasRepo\.guardarCambiosRegistro\(f, Object\.assign\(\{\}, ubicacion\), usuario, ahora\)/);
+  assert.match(fuente, /LineasRepo\.registrarMovimiento\('EDICION'/);
+  assert.doesNotMatch(fuente, /setValues|appendRow|\d{10}/, 'nada fuera de LineasDatos y ningún número en el código (repo público)');
+});
