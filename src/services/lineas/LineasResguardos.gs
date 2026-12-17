@@ -91,6 +91,12 @@ const LineasResguardos = (function () {
   const MOTIVOS_CANCELACION = [MOTIVO_VENCIDA, 'CANCELACION ANTICIPADA'];
   /** Dónde queda lo que se manda a resguardo, sin importar dónde estaba (usuario, 13-oct); se puede cambiar. */
   const UBICACION_RESGUARDO = { 'DEPARTAMENTO': 'DISPONIBLE', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'JARDINES DE LA HACIENDA' };
+  /**
+   * Dónde queda la línea suelta que se manda a cancelación (Líneas, 17-dic: «que se borren los datos del último responsable
+   * y solo se llenen Departamento DISPONIBLE, Sede QRO, Oficina GALINDAS»). El responsable sale solo: una suelta en
+   * cancelación vive en una asignación de resguardo (LineasEscritura.guardar). La que sigue en su equipo no cambia.
+   */
+  const UBICACION_CANCELACION = { 'DEPARTAMENTO': 'DISPONIBLE', 'SEDE': 'QUERETARO', 'OFICINA / DESARROLLO': 'GALINDAS' };
 
   const NO_APLICA = 'NO APLICA';
   /**
@@ -627,12 +633,14 @@ const LineasResguardos = (function () {
 
   /**
    * La línea `fl` entra a Cancelaciones: queda EN PROCESO DE CANCELACION, deja su movimiento y regresa su renglón (sin
-   * recepción: ESTADO vacío). `nuco`: el equipo del que salió (la columna NUCO dice de dónde viene).
+   * recepción: ESTADO vacío). `nuco`: el equipo del que salió (la columna NUCO dice de dónde viene). `ubicacion`
+   * (opcional): DEPARTAMENTO, SEDE y OFICINA / DESARROLLO que le quedan (UBICACION_CANCELACION, la suelta).
    */
-  function abrirCancelacion_(fl, idLinea, nuco, motivoCancelacion, motivo, ticket, usuario, ahora, hoy) {
+  function abrirCancelacion_(fl, idLinea, nuco, motivoCancelacion, motivo, ticket, usuario, ahora, hoy, ubicacion) {
     const numero = txt(LineasUtil.col(fl, 'NUMERO TELEFONO'));
     const antes = { estatusLinea: txt(LineasUtil.col(fl, 'ESTATUS LINEA')) };
-    const guardado = LineasRepo.guardarCambiosRegistro(fl, { 'ESTATUS LINEA': LINEA_CANCELACION }, usuario, ahora);
+    const guardado = LineasRepo.guardarCambiosRegistro(fl, Object.assign({ 'ESTATUS LINEA': LINEA_CANCELACION }, ubicacion || {}), usuario, ahora);
+    const donde = (c) => (ubicacion && c in ubicacion ? txt(ubicacion[c]) : txt(LineasUtil.col(fl, c)));
     LineasRepo.registrarMovimiento('CANCELACION_LINEA', { motivo: motivo, ticket: ticket }, usuario, ahora, {
       refs: [txt(fl['ID'])].concat(guardado.refs || []), nuco: nuco || LineasUtil.col(fl, 'NUCO'), numero: numero, antes: antes,
       despues: { estatusLinea: LINEA_CANCELACION },
@@ -646,7 +654,7 @@ const LineasResguardos = (function () {
       'MODELO': txt(LineasUtil.col(fl, 'EQUIPO')), 'IMEI': txt(LineasUtil.col(fl, 'IMEI')), 'COMPANIA': compania, 'RAZON_SOCIAL': razon,
       'ACCESORIOS': txt(LineasUtil.col(fl, 'ACCESORIOS')), 'FIN_PLAN': vigencia_(LineasUtil.col(fl, 'FIN PLAN'), hoy).fin,
       'ESTATUS_EQUIPO': txt(LineasUtil.col(fl, 'ESTATUS EQUIPO')), 'ESTATUS_LINEA': LINEA_CANCELACION,
-      'DEPARTAMENTO': txt(LineasUtil.col(fl, 'DEPARTAMENTO')), 'SEDE': txt(LineasUtil.col(fl, 'SEDE')), 'OFICINA': txt(LineasUtil.col(fl, 'OFICINA / DESARROLLO')),
+      'DEPARTAMENTO': donde('DEPARTAMENTO'), 'SEDE': donde('SEDE'), 'OFICINA': donde('OFICINA / DESARROLLO'),
       'COMENTARIO': '', 'MOTIVO': motivo, 'SOLICITO_CORREO': usuario.correo, 'SOLICITO_NOMBRE': usuario.nombre, 'ESTADO': '',
       'CANCELACION': FASE.POR_FIRMAR, 'ASESOR': asesorPara(compania, razon), 'ACTUALIZADO_EN': ahora, 'MOTIVO_CANCELACION': motivoCancelacion,
     };
@@ -693,7 +701,10 @@ const LineasResguardos = (function () {
         if (may(LineasUtil.col(f, 'ESTATUS LINEA')) === 'CANCELADA') { omitidos.push({ id: id, nuco: nuco, numero: numero, motivo: 'Ya está cancelada' }); return; }
         if (enCancelacion_(cancelando, f)) { omitidos.push({ id: id, nuco: nuco, numero: numero, motivo: 'Ya está en la bandeja de cancelaciones' }); return; }
         const motivoCancelacion = delAdendum ? motivoCancelacionDe_(f) : motivoElegido;
-        nuevos.push(abrirCancelacion_(f, txt(LineasUtil.col(f, 'ID LINEA')), nucos[id] || nuco, motivoCancelacion, motivo, ticket, usuario, new Date(), hoy));
+        // La suelta (sin equipo) deja a su último responsable y queda en UBICACION_CANCELACION (17-dic)
+        const suelta = !txt(f['ID EQUIPO']);
+        nuevos.push(abrirCancelacion_(f, txt(LineasUtil.col(f, 'ID LINEA')), nucos[id] || nuco, motivoCancelacion, motivo, ticket, usuario, new Date(), hoy,
+          suelta ? UBICACION_CANCELACION : null));
         hechos.push({ id: id, nuco: nucos[id] || nuco, numero: numero });
       });
       LineasDatos.agregarFilas(TAB, nuevos);
@@ -1833,7 +1844,7 @@ const LineasResguardos = (function () {
     vistaCarta, cartaEnviada, filasParaCarta,
     retirarCancelacion, vistaRetirar, vistaQuitar, quitarDelPanel, abiertosPorEquipo, abiertosParaLote, estatusEnPanel, enPanel, porRecibirEnPanel, POR_RECIBIR, cancelacionDe, exigirSinCancelacion, puedeAprobar, asesorPara,
     TAB, ENCABEZADOS, ESTADO, FASE, ESTATUS_EQUIPO_RESGUARDO, ESTATUS_LINEA_RESGUARDO, LINEA_SIN_PANEL, CANCELACION_DIRECTA, CAMPOS_PERSONA, CAMPOS_PERSONA_SI_HAY,
-    MOTIVOS_CANCELACION, UBICACION_RESGUARDO, motivoCancelacionDe: motivoCancelacionDe_, cambioMotivo: cambioMotivo_, asegurarBandeja: asegurarBandeja_,
+    MOTIVOS_CANCELACION, UBICACION_RESGUARDO, UBICACION_CANCELACION, motivoCancelacionDe: motivoCancelacionDe_, cambioMotivo: cambioMotivo_, asegurarBandeja: asegurarBandeja_,
     _cambiosResguardo: cambiosResguardo_, _propuestaLinea: propuestaLinea_, _vigencia: vigencia_, _espejo: espejo_, _planQuitar: planQuitar_,
   };
 })();
