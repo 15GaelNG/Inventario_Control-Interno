@@ -425,7 +425,7 @@ Sensores, Verificaciones, Cambios…):
   `@media (max-width: 1024px)`; "con el dedo" es `(pointer: coarse)`. En JS se pregunta con
   `Pantalla.esCelular() / esAngosta() / esTactil() / alCambiar(fn)`
   (`componentes/pantalla.html`), nunca con `matchMedia` directo. `source-contracts` falla con
-  otro ancho o con `matchMedia` fuera de Pantalla (Líneas todavía está en su lista de pendientes).
+  otro ancho o con `matchMedia` fuera de Pantalla (su lista de pendientes solo tiene `views/relaciones.html`).
 - **Lo responsivo vive en el componente**, no en el módulo: una ventana chica (`.modal-card`)
   sube como hoja en celular y una ancha (`.modal-card-wide`) ocupa la pantalla; los KPIs
   (`.stat-row`, `.kpi-chips`) se deslizan; Formulario pega sus botones abajo; DataTable trae
@@ -511,6 +511,12 @@ cada llamada). Por eso:
 - **Una lista nueva** de `HojaServicio` exporta `calentar` y va en `pasosCalentador_()` de
   `Calentador.gs`. Es un activador que la rehace cada 10 min: se instala una vez por proyecto
   con `instalarCalentador()` desde el editor. Un contrato revisa que cada paso exista.
+
+## Pruebas: `npm test` las encuentra solas
+
+Una prueba nueva es un archivo `tests/<nombre>.test.cjs` (`node --test`) o `tests/<nombre>.test.js` (un script que sale con
+código 1 si falla; los corre `tools/pruebas/correr.js`, varios a la vez, 17-dic). No se anota en `package.json`. Solo
+las de un módulo: `node tools/pruebas/correr.js lineas`.
 
 ## ESLint: `npm run lint` (también corre al inicio de `npm test`)
 
