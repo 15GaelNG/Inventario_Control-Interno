@@ -10,7 +10,7 @@
       htmlElementoFormulario, htmlFormularioAppSheet, icono, leerFormularioEn, llamar, marcarErroresEn, memoria,
       mensajeError, miles, pedirDatos, pintarIconos, puedeOperar } = Lineas.comun;
     Lineas.telefonicas.registrar('acciones', (T) => {
-      const { MOTIVOS_CANCELACION, pdfsEnCurso, pila, pintarIndicadores, pintarListado, raiz, tablas, vigente } = T;
+      const { MOTIVOS_CANCELACION, pila, pintarIndicadores, pintarListado, raiz, tablas, vigente } = T;
       const { abrir } = T.de('ficha');
       const { capturarEnFlujo, cerrarCaptura, errorAlGuardar, estadoGuardado, mostrarErrorCaptura, mostrarEspera,
         mostrarLigasFirmaRemota, mostrarModalCaptura, refrescarDespuesDeCaptura } = T.de('captura');

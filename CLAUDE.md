@@ -512,6 +512,17 @@ cada llamada). Por eso:
   `Calentador.gs`. Es un activador que la rehace cada 10 min: se instala una vez por proyecto
   con `instalarCalentador()` desde el editor. Un contrato revisa que cada paso exista.
 
+## ESLint: `npm run lint` (también corre al inicio de `npm test`)
+
+Desde el 17-dic revisa `src/` sin correrlo (`eslint.config.js`). **Error** (`npm test` falla, y la Action no despliega):
+un nombre que no existe (`no-undef`), una llave repetida en un objeto, código inalcanzable, reasignar un `const`…
+**Aviso**: una variable local que nadie usa (`no-unused-vars`; lo de nivel superior no cuenta, porque lo usa otro
+archivo o es una función del editor). Como los `.gs` comparten un solo espacio global, y lo mismo los `<script>` de la
+pantalla, la configuración junta lo que declaran TODOS los archivos y solo marca lo que no declara ninguno. Un nombre
+que llega de fuera (un archivo generado que no va a GitHub, algo solo de las pruebas) se anota en ese archivo con
+`/* global NOMBRE -- por qué */` (ejemplos: `LineasCorrecciones.gs`, `PdfHtml.gs`); una librería nueva de un CDN, en
+los globales de la pantalla de `eslint.config.js`.
+
 ## Flujo de trabajo
 
 - Rama de trabajo: `jorge`. Nunca hacer push a `master` sin que se pida

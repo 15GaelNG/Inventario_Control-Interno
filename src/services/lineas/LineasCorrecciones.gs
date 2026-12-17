@@ -29,6 +29,7 @@
  * entrada en Modulos.gs y en Entidades.gs (APP_CORRECCIONES), el script `correcciones:semilla`, la pestaña
  * APP_CORRECCIONES de la hoja y la carpeta Correcciones_Evidencias de Drive. `Lineas.comun` (lineas.html) puede quedarse.
  */
+/* global LINEAS_CORRECCIONES_SEMILLA -- la declara LineasCorreccionesSemilla.gs, que se genera y no va a GitHub (se pregunta con typeof) */
 const LineasCorrecciones = (function () {
   const TAB = 'APP_CORRECCIONES';
   const ENCABEZADOS = ['ID', 'TIPO', 'LLAVE', 'ESTADO', 'CLAVE', 'CATEGORIA', 'PRIORIDAD', 'NUCO', 'ID_APPSHEET', 'NUMERO',
