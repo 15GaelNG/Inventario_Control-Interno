@@ -41,7 +41,7 @@ function cargar(extra) {
   const props = {};
   const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, deleteProperty: (k) => { delete props[k]; } }) };
   const ctx = {
-    LineasDatos, LineasRepo, PropertiesService, LineasUtil: { fecha: (v) => (v instanceof Date ? v : null) }, LineasResguardos: { TAB: 'APP_RESGUARDOS' }, LineasLectura: { olvidar: () => {} },
+    LineasDatos, LineasRepo, PropertiesService, LineasUtil: { fecha: (v) => (v instanceof Date ? v : null) }, LineasResguardos: { TAB: 'APP_RESGUARDOS' }, LineasLectura: { olvidar: () => {}, filas: () => hojas.REGISTROS || hojas.LINEAS.map((l) => ({ 'ID': l['ID'], 'ID LINEA': l['ID'] })) },
     Session: { getActiveUser: () => ({ getEmail: () => 'admin@x' }) }, Config: { ENTORNO: 'PROD' }, soloEditor_: () => {},
     Logger: { log: () => {} }, Utilities: { formatDate: (d) => d.toISOString().slice(0, 10) },
   };
@@ -117,6 +117,16 @@ test('cambio ya en el historial como edición: acepta USO y deja su CAMBIO_NUMER
   assert.equal(m.tipo, 'CAMBIO_NUMERO');
   assert.deepEqual(m.datos, { motivo: 'CORREO X', ticket: '55' });
   assert.equal(m.ahora.getDate(), 7);
+  // En un equipo, el movimiento va con el ID del registro (el del equipo); sin registro, no se toca nada
+  const enEquipo = yaRegistrado('EDICION');
+  enEquipo.hojas.REGISTROS = [{ 'ID': 'EQU-1', 'ID LINEA': 'LIN-N' }];
+  enEquipo.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002');
+  assert.deepEqual(enEquipo.hechos.movimientos[0].extra.refs, ['EQU-1']);
+  assert.deepEqual(enEquipo.hechos.indice[0], ['LIN-V', 'EQU-1']);
+  const sinRegistro = yaRegistrado('EDICION');
+  sinRegistro.hojas.REGISTROS = [];
+  assert.throws(() => sinRegistro.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002'), /no se encontró su registro/);
+  assert.equal(sinRegistro.hojas.FACTURAS[0]['ID LINEA'], 'LIN-V');
 });
 
 test('cambio ya en el historial como CAMBIO_NUMERO: no se repite, solo se agrega el comentario', () => {

@@ -150,29 +150,35 @@ function lineasUnirNumero_(anterior, actual, aplicar, comentario) {
   // Desde el editor no hay sesión: quien lo corre (y se anota en QUIEN). Con acceso al editor de prod ya es admin.
   const usuario = { correo: correo, nombre: correo + ' (editor, unir número anterior)', esAdmin: true };
   let p = null;
+  let refs = [];
   LineasDatos.conCandado(() => {
     p = lineasUnirNumeroPlan_(a, b);
     if (!aplicar) return;
     if (!p.seguido) throw new Error('Los cobros no son seguidos: no se junta sin revisarlo a mano.');
     const idNuevo = String(p.nuevo['ID']);
+    // El historial reconoce el ID del REGISTRO: en una línea que está en un equipo es el del equipo, no el de la línea (con
+    // el de la línea el movimiento se guardaba sin dueño y no salía en la ficha, 18-dic)
+    const registro = LineasLectura.filas().filter((f) => String(f['ID LINEA'] || '') === idNuevo)[0];
+    if (!registro) throw new Error(p.nuevoNum + ': no se encontró su registro para el historial; no se cambió nada.');
+    refs = [String(registro['ID'])];
     LineasDatos.actualizarFilas('FACTURAS', p.facturas.map((f) => ({ fila: f._fila, cambios: { 'ID LINEA': idNuevo } })));
     const motivo = p.registrado ? nota || 'Cambio de número que estaba en el historial como edición.'
       : (nota ? nota + '\n' : '') + 'Cambio de número del proveedor que no se registró en su momento (el cuadre del 29-oct dio de alta ' +
         p.viejoNum + ' como CANCELADA). ' + p.evidencia.join(' · ');
     if (p.registrado && p.registrado.accion === LineasRepo.ACCION_CAMBIO_NUMERO) {
       // El cambio ya está en el historial: solo el comentario
-      if (nota) LineasRepo.registrarMovimiento('NOTA', { motivo: nota, ticket: '' }, usuario, new Date(), { refs: [idNuevo], origen: 'CORRECCION' });
+      if (nota) LineasRepo.registrarMovimiento('NOTA', { motivo: nota, ticket: '' }, usuario, new Date(), { refs: refs, origen: 'CORRECCION' });
     } else LineasRepo.registrarMovimiento(LineasRepo.ACCION_CAMBIO_NUMERO, {
       motivo: motivo, ticket: p.registrado ? p.registrado.ticket : '',
     }, usuario, p.fecha, {
-      refs: [idNuevo], numero: p.nuevoNum, antes: { numero: p.viejoNum }, despues: { numero: p.nuevoNum }, origen: 'CORRECCION',
+      refs: refs, numero: p.nuevoNum, antes: { numero: p.viejoNum }, despues: { numero: p.nuevoNum }, origen: 'CORRECCION',
       detalle: { cambios: [{ campo: 'NUMERO TELEFONO', antes: p.viejoNum, despues: p.nuevoNum }] },
     });
     LineasDatos.eliminarFilas('LINEAS', [p.viejo._fila]);
   });
   if (aplicar) {
-    if (typeof LineasLectura !== 'undefined') LineasLectura.olvidar();
-    LineasRepo.refrescarIndice([String(p.viejo['ID']), String(p.nuevo['ID'])]);
+    LineasLectura.olvidar();
+    LineasRepo.refrescarIndice([String(p.viejo['ID'])].concat(refs));
   }
   const resumen = (aplicar ? 'APLICADO' : 'REVISIÓN (no se cambió nada)') + ' · ' + p.viejoNum + ' → ' + p.nuevoNum + ' · ' +
     p.facturas.length + (aplicar ? ' facturas pasaron' : ' facturas pasarían') + ' a la línea actual · cambio de número con fecha ' +
