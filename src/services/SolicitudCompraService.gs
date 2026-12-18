@@ -169,7 +169,6 @@ const SolicitudCompraService = (function () {
     const valores = hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS.length).getValues();
     const colFolio = ENCABEZADOS.indexOf('FOLIO');
     const colNombre = ENCABEZADOS.indexOf('NOMBRE');
-    const colArea = ENCABEZADOS.indexOf('AREA');
     const colCarpeta = ENCABEZADOS.indexOf('CARPETA_ID');
     for (let i = 0; i < valores.length; i++) {
       if (valores[i][0] !== id) continue;

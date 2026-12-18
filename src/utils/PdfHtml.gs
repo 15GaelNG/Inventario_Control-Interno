@@ -32,6 +32,7 @@
  * de cada proyecto como <Familia>-<regular|bold|italic|boldItalic>.ttf y logo-<nombre>.png, y se guardan en la caché.
  * La parte de llenar no toca Drive: también corre en node (tests/pdf-html.test.cjs).
  */
+/* global Buffer -- solo en las pruebas (Node): en Apps Script se usa Utilities (base64ABytes_) */
 const PdfHtml = (function () {
   const esc = (v) => String(v == null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -8,6 +8,11 @@ const API = require('./api-fuente');   // ClientApi.gs + src/api/*.gs (fase 6.3)
 
 const root = path.resolve(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
+/** La prueba tests/<nombre>.test.js corre con npm test: existe y npm test la encuentra sola (tools/pruebas/correr.js). */
+const corre = (nombre) => {
+  assert.ok(fs.existsSync(path.join(root, 'tests', nombre + '.test.js')), 'falta tests/' + nombre + '.test.js');
+  assert.match(JSON.parse(read('package.json')).scripts['test:comportamiento'], /node tools\/pruebas\/correr\.js/);
+};
 
 /** La regla de "¿Qué pasó?" (LineasAcciones.gs) con los dobles de prueba de cada test. */
 function cargarAcciones(Repo, Datos, LineasUtil, Resguardos) {
@@ -626,7 +631,7 @@ test('lo que repetían los servicios de una hoja vive en HojaServicio, no en otr
   });
   assert.deepEqual(problemas, []);
   // HojaServicio corre en el servidor: lo carga Apps Script solo, pero sus pruebas tienen que estar en npm test
-  assert.match(read('package.json'), /node tests\/hoja-servicio\.test\.js/);
+  corre('hoja-servicio');
 });
 
 test('toda escritura de una hoja pasa por SheetUtils (sus primitivas: ahí se conecta la bitácora)', () => {
@@ -648,7 +653,7 @@ test('toda escritura de una hoja pasa por SheetUtils (sus primitivas: ahí se co
   assert.deepEqual(con.filter((f) => !QUEDAN[f]), [],
     'escribe con SheetUtils (tabla + agregarFilas / cambiarCeldas / borrarFilas / reemplazarFilas / cambiarColumna / asegurarPestana…): ahí se conecta la bitácora');
   assert.deepEqual(Object.keys(QUEDAN).filter((f) => !con.includes(f)), [], 'este ya escribe por SheetUtils: quitarlo de QUEDAN');
-  assert.match(read('package.json'), /node tests\/sheet-utils-primitivas\.test\.js/);
+  corre('sheet-utils-primitivas');
 });
 
 test('toda escritura en Drive pasa por DriveUtils (sus primitivas avisan a la bitácora)', () => {
@@ -675,7 +680,7 @@ test('el candado del script se pide solo con Candado.con (reentrante), y SheetUt
     .filter((f) => /LockService\.get(Script|Document|User)Lock\(/.test(fs.readFileSync(f, 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')))
     .map((f) => path.relative(root, f).replace(/\\/g, '/'));
   assert.deepEqual(sueltos, [], 'Usa Candado.con(() => { … }) (src/utils/Candado.gs)');
-  assert.match(read('package.json'), /node tests\/candado\.test\.js/);
+  corre('candado');
 
   // update: busca el renglón bajo el candado y escribe solo las columnas del cambio (no el renglón completo, que
   // pisaba lo que otro cambió y convertía fórmulas en valores)
@@ -718,7 +723,7 @@ test('la pantalla escribe fechas, montos y texto seguro con Formato (componentes
   ['api', 'componentes/pantalla', 'app', 'componentes/datatable'].forEach((a) =>
     assert.ok(pos('componentes/formato') < pos(a), 'formato va antes que ' + a));
   assert.ok(pos('componentes/formato') < index.indexOf("include('html/notificaciones')"), 'formato va antes que notificaciones');
-  assert.match(read('package.json'), /node tests\/formato\.test\.js/);
+  corre('formato');
 });
 
 test('letra, esquinas y colores de la pantalla salen de la escala de styles.html (--texto-*, --radio-*, --tono-*)', () => {
@@ -780,7 +785,7 @@ test('la página de un registro se arma con Ficha (migas y encabezado) y Tabs, e
   usa('src/html/js/app-cajachica.html', 1);
   usa('src/html/js/app-permisos.html', 3);
   usa('src/html/js/lineas-telefonicas-ficha.html', 1);
-  assert.match(read('package.json'), /node tests\/ficha\.test\.js/);
+  corre('ficha');
   const index = read('src/html/Index.html');
   assert.ok(index.indexOf("include('html/js/componentes/tabs')") < index.indexOf("include('html/js/componentes/ficha')"));
 });
@@ -809,7 +814,7 @@ test('el filtro rápido por tipo / clase / estatus es el componente FiltroTipo',
     .map((f) => path.relative(root, f).replace(/\\/g, '/'));
   assert.deepEqual(fuera.filter((f) => !f.endsWith('lineas-estilos.html')), [], 'Usa FiltroTipo.crear (componentes/filtro-tipo.html)');
   ['src/html/js/app-vehiculos.html', 'src/html/js/app-cajachica.html', 'src/html/js/lineas-telefonicas.html'].forEach((a) => assert.match(read(a), /FiltroTipo\.crear\(/, a));
-  assert.match(read('package.json'), /node tests\/filtro-tipo\.test\.js/);
+  corre('filtro-tipo');
 });
 
 test('las pestañas son una sola implementación: Tabs (componentes/tabs.html)', () => {
@@ -831,7 +836,7 @@ test('las pestañas son una sola implementación: Tabs (componentes/tabs.html)',
       if (re.test(linea)) fuera.push(path.relative(root, f).replace(/\\/g, '/') + ': ' + linea.trim().slice(0, 80) + '  (' + porque + ')');
     })));
   assert.deepEqual(fuera, []);
-  assert.match(read('package.json'), /node tests\/tabs\.test\.js/);
+  corre('tabs');
   const index = read('src/html/Index.html');
   assert.ok(index.indexOf("include('html/js/componentes/formato')") < index.indexOf("include('html/js/componentes/tabs')"));
   // montarVista suelta las pestañas de la vista anterior (Tabs.iniciar sobre #view-container)

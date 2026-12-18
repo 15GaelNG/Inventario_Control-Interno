@@ -1,0 +1,15 @@
+# Saltos de línea: siempre LF, también al sacar los archivos en Windows (17-dic). Con core.autocrlf=true
+# la copia local quedaba en CRLF y las pruebas que buscan "\n" en el código fallaban solo en Windows
+# (en la Action, que corre en Linux, pasaban). Lo guardado en git ya era LF: esto no cambia el contenido.
+* text=auto eol=lf
+
+# Binarios: nunca se tocan
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.xlsx binary
+*.docx binary
+*.zip binary
