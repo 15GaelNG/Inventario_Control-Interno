@@ -41,7 +41,7 @@ function cargar(extra) {
   const props = {};
   const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null, deleteProperty: (k) => { delete props[k]; } }) };
   const ctx = {
-    LineasDatos, LineasRepo, PropertiesService, LineasResguardos: { TAB: 'APP_RESGUARDOS' }, LineasLectura: { olvidar: () => {} },
+    LineasDatos, LineasRepo, PropertiesService, LineasUtil: { fecha: (v) => (v instanceof Date ? v : null) }, LineasResguardos: { TAB: 'APP_RESGUARDOS' }, LineasLectura: { olvidar: () => {} },
     Session: { getActiveUser: () => ({ getEmail: () => 'admin@x' }) }, Config: { ENTORNO: 'PROD' }, soloEditor_: () => {},
     Logger: { log: () => {} }, Utilities: { formatDate: (d) => d.toISOString().slice(0, 10) },
   };
@@ -87,4 +87,53 @@ test('no junta lo que no dio de alta el cuadre, ni lo que tiene algo colgado, ni
   assert.match(hueco.lineasUnirNumeroRevisar('4420000001', '4420000002'), /no son seguidos/);
   assert.throws(() => hueco.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002'), /no son seguidos/);
   assert.equal(hueco.hojas.LINEAS.length, 2);
+});
+
+/** El anterior quedó en USO y el actual todavía no tiene cobros, pero su cambio ya está en el historial con esa `accion`. */
+function yaRegistrado(accion) {
+  return cargar({
+    LINEAS: [{ 'ID': 'LIN-V', 'NUMERO TELEFONO': '4420000001', 'ESTATUS LINEA': 'USO' }, { 'ID': 'LIN-N', 'NUMERO TELEFONO': '4420000002', 'ESTATUS LINEA': 'USO' }],
+    FACTURAS: [
+      { 'ID LINEA': 'LIN-V', 'NUMERO EN FACTURA': '4420000001', 'PERIODO': '28/04/2026 - 27/05/2026' },
+      { 'ID LINEA': 'LIN-N', 'NUMERO EN FACTURA': '4420000001', 'PERIODO': '28/08/2026 - 27/09/2026' },
+    ],
+    MOVIMIENTOS: [
+      { 'ACCION': 'ALTA', 'ORIGEN': 'CUADRE', 'ID LINEA': 'LIN-V' },
+      { 'ACCION': accion, 'ORIGEN': 'A MANO', 'ID LINEA': 'LIN-N', 'FECHA': new Date(2026, 9, 7), 'TICKET': '55',
+        'CAMBIOS': '[{"campo":"NUMERO TELEFONO","antes":"4420000001","despues":"4420000002"}]' },
+    ],
+  });
+}
+
+test('cambio ya en el historial como edición: acepta USO y deja su CAMBIO_NUMERO con esa fecha y el comentario', () => {
+  const t = yaRegistrado('EDICION');
+  assert.match(t.lineasUnirNumeroRevisar('4420000001', '4420000002', 'CORREO X'), /REVISIÓN.*suelto USO.*EDICION.*CORREO X/);
+  assert.equal(t.hechos.movimientos.length, 0);
+  t.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002', 'CORREO X');
+  assert.ok(t.hojas.FACTURAS.every((f) => f['ID LINEA'] === 'LIN-N'));
+  assert.deepEqual(t.hechos.borradas, ['LIN-V']);
+  assert.equal(t.hechos.movimientos.length, 1);
+  const m = t.hechos.movimientos[0];
+  assert.equal(m.tipo, 'CAMBIO_NUMERO');
+  assert.deepEqual(m.datos, { motivo: 'CORREO X', ticket: '55' });
+  assert.equal(m.ahora.getDate(), 7);
+});
+
+test('cambio ya en el historial como CAMBIO_NUMERO: no se repite, solo se agrega el comentario', () => {
+  const t = yaRegistrado('CAMBIO_NUMERO');
+  t.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002', 'CORREO Y');
+  assert.deepEqual(t.hechos.movimientos.map((m) => [m.tipo, m.datos.motivo]), [['NOTA', 'CORREO Y']]);
+  const sinNota = yaRegistrado('CAMBIO_NUMERO');
+  sinNota.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002');
+  assert.equal(sinNota.hechos.movimientos.length, 0);
+});
+
+test('en USO sin el cambio en el historial, o con el mismo periodo cobrado en las dos, no se junta', () => {
+  const sin = yaRegistrado('EDICION');
+  sin.hojas.MOVIMIENTOS.pop();
+  assert.throws(() => sin.lineasUnirNumeroRevisar('4420000001', '4420000002'), /no CANCELADA/);
+  const doble = yaRegistrado('EDICION');
+  doble.hojas.FACTURAS[1]['PERIODO'] = doble.hojas.FACTURAS[0]['PERIODO'];
+  assert.throws(() => doble.lineasUnirNumeroAplicar('SI, EN PROD', '4420000001', '4420000002'), /ya tiene cobro/);
+  assert.equal(doble.hojas.LINEAS.length, 2);
 });

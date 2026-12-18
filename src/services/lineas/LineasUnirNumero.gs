@@ -16,6 +16,12 @@
  * Solo se junta lo que el cuadre dio de alta: el anterior debe estar CANCELADA, con su alta de ORIGEN CUADRE y sin
  * asignaciones, adendums ni renglones en Resguardos y cancelaciones (si los tiene, se revisa a mano).
  *
+ * Cuando el cambio YA está en el historial de la línea actual (18-dic: un movimiento suyo con NUMERO TELEFONO anterior →
+ * actual), esa es la evidencia: se acepta también el anterior en USO (el cuadre dejó así los que se cobraron hasta
+ * septiembre) y no hace falta que el actual ya tenga cobros. El cambio no se repite: si quedó como «Edición» se agrega su
+ * CAMBIO_NUMERO con la misma fecha (sin él no sale «Antes …»); si ya era CAMBIO_NUMERO, solo se agrega el comentario
+ * (una NOTA), si lo hay. El comentario es opcional: LINEAS_UNIR_COMENTARIO o el último argumento.
+ *
  *   lineasUnirNumeroRevisar()               → solo lee: qué haría y la evidencia de los cobros
  *   lineasUnirNumeroAplicar('SI, EN PROD')  → lo aplica (en un DEV no pide la confirmación)
  *
@@ -24,12 +30,12 @@
  * LINEAS_UNIR_CONFIRMACION = SI, EN PROD, y se borra al aplicar.
  */
 
-function lineasUnirNumeroRevisar(anterior, actual) {
+function lineasUnirNumeroRevisar(anterior, actual, comentario) {
   soloEditor_();
-  return lineasUnirNumero_(anterior, actual, false);
+  return lineasUnirNumero_(anterior, actual, false, comentario);
 }
 
-function lineasUnirNumeroAplicar(confirmacion, anterior, actual) {
+function lineasUnirNumeroAplicar(confirmacion, anterior, actual, comentario) {
   soloEditor_();
   const props = PropertiesService.getScriptProperties();
   const conf = typeof confirmacion === 'string' ? confirmacion : props.getProperty('LINEAS_UNIR_CONFIRMACION');
@@ -38,7 +44,7 @@ function lineasUnirNumeroAplicar(confirmacion, anterior, actual) {
       'LINEAS_UNIR_CONFIRMACION = SI, EN PROD. Primero lineasUnirNumeroRevisar.');
   }
   props.deleteProperty('LINEAS_UNIR_CONFIRMACION');
-  return lineasUnirNumero_(anterior, actual, true);
+  return lineasUnirNumero_(anterior, actual, true, comentario);
 }
 
 /** Lo que se va a juntar, revisado: { viejo, nuevo, facturas: [{ fila, periodo }], fecha, evidencia: [] } o truena. */
@@ -59,7 +65,9 @@ function lineasUnirNumeroPlan_(numAnterior, numActual) {
   const viejo = viejos[0];
   const nuevo = nuevos[0];
   const idViejo = txt(viejo['ID']);
-  if (txt(viejo['ESTATUS LINEA']).toUpperCase() !== 'CANCELADA') throw new Error(viejoNum + ' está ' + txt(viejo['ESTATUS LINEA']) + ', no CANCELADA: no se junta.');
+  const registrado = lineasUnirNumeroRegistrado_(txt(nuevo['ID']), viejoNum, nuevoNum);
+  const estatus = txt(viejo['ESTATUS LINEA']).toUpperCase();
+  if (estatus !== 'CANCELADA' && !(registrado && estatus === 'USO')) throw new Error(viejoNum + ' está ' + txt(viejo['ESTATUS LINEA']) + ', no CANCELADA: no se junta.');
 
   // Solo lo que dio de alta el cuadre, sin nada más colgado (lo demás se revisa a mano)
   const movs = LineasDatos.buscarFilas(LineasRepo.TAB.MOV, 'ID LINEA', idViejo, true);
@@ -88,6 +96,19 @@ function lineasUnirNumeroPlan_(numAnterior, numActual) {
   const delViejo = todas.filter((f) => dig(f['NUMERO EN FACTURA']) === viejoNum);
   if (!fv.length || !delViejo.length) throw new Error(viejoNum + ' no tiene facturas: no hay evidencia para juntarlo.');
   const ultimo = delViejo[delViejo.length - 1];
+  if (registrado) {
+    const ajenas = fv.filter((f) => dig(f['NUMERO EN FACTURA']) !== viejoNum);
+    if (ajenas.length) throw new Error(viejoNum + ' tiene facturas de otro número: revisar a mano.');
+    const yaCobrados = {};
+    todas.filter((f) => fv.indexOf(f) < 0).forEach((f) => { yaCobrados[txt(f['PERIODO'])] = true; });
+    const repetidos = fv.map((f) => txt(f['PERIODO'])).filter((x) => yaCobrados[x]);
+    if (repetidos.length) throw new Error(nuevoNum + ' ya tiene cobro de ' + repetidos.join(', ') + ': revisar a mano.');
+    return { viejoNum, nuevoNum, viejo, nuevo, estatus, facturas: fv, fecha: registrado.fecha, registrado, seguido: true, evidencia: [
+      'Cambio ya registrado en la línea actual: ' + registrado.accion + ' del ' +
+        Utilities.formatDate(registrado.fecha, LineasDatos.ZONA_APP, 'dd/MM/yyyy') + (registrado.ticket ? ' · ticket ' + registrado.ticket : ''),
+      'Facturas que pasan: ' + fv.map((f) => txt(f['PERIODO'])).join(', '),
+    ] };
+  }
   const primero = todas.filter((f) => dig(f['NUMERO EN FACTURA']) === nuevoNum && inicio(f['PERIODO']) > inicio(ultimo['PERIODO']))[0];
   if (!primero) throw new Error(nuevoNum + ' no tiene cobros después del último de ' + viejoNum + ': no hay evidencia para juntarlos.');
   const parc = (f) => (/Cargo de equipo (\d+ de \d+)/.exec(txt(f['CONCEPTOS'])) || [])[1] || '';
@@ -100,13 +121,31 @@ function lineasUnirNumeroPlan_(numAnterior, numActual) {
     'Seguido: ' + (dias >= 25 && dias <= 35 ? 'sí' : 'NO') + ' (' + dias + ' días entre periodos) · misma cuenta padre: ' +
       (txt(ultimo['CUENTA PADRE']) === txt(primero['CUENTA PADRE']) ? 'sí' : 'NO') + ' · mismo plan: ' + (txt(ultimo['PLAN']) === txt(primero['PLAN']) ? 'sí' : 'NO'),
   ];
-  return { viejoNum, nuevoNum, viejo, nuevo, facturas: fv, fecha: inicio(primero['PERIODO']), evidencia, seguido: dias >= 25 && dias <= 35 };
+  return { viejoNum, nuevoNum, viejo, nuevo, estatus, facturas: fv, registrado: null, fecha: inicio(primero['PERIODO']), evidencia, seguido: dias >= 25 && dias <= 35 };
 }
 
-function lineasUnirNumero_(anterior, actual, aplicar) {
+/**
+ * El cambio anterior → actual que ya está en el historial de la línea actual: { accion, fecha, ticket } o null. Si está como
+ * CAMBIO_NUMERO gana ese (ya no se agrega otro); si no, la edición que cambió el número.
+ */
+function lineasUnirNumeroRegistrado_(idNuevo, viejoNum, nuevoNum) {
+  const dig = (v) => String(v === null || v === undefined ? '' : v).replace(/\D/g, '').slice(-10);
+  const filas = LineasDatos.buscarFilas(LineasRepo.TAB.MOV, 'ID LINEA', idNuevo, true);
+  if (!filas.length) return null;
+  const suyos = LineasDatos.leerFilas([{ tabla: LineasRepo.TAB.MOV, filas: filas }])[0].filter((m) => {
+    let cambios = [];
+    try { cambios = JSON.parse(m['CAMBIOS'] || '[]'); } catch (e) { cambios = []; }
+    return LineasUtil.fecha(m['FECHA']) && cambios.some((c) => c.campo === 'NUMERO TELEFONO' && dig(c.antes) === viejoNum && dig(c.despues) === nuevoNum);
+  });
+  const m = suyos.filter((x) => String(x['ACCION']).trim() === LineasRepo.ACCION_CAMBIO_NUMERO)[0] || suyos[0];
+  return m ? { accion: String(m['ACCION']).trim(), fecha: LineasUtil.fecha(m['FECHA']), ticket: String(m['TICKET'] || '').trim() } : null;
+}
+
+function lineasUnirNumero_(anterior, actual, aplicar, comentario) {
   const props = PropertiesService.getScriptProperties();
   const a = typeof anterior === 'string' && anterior ? anterior : props.getProperty('LINEAS_UNIR_ANTERIOR');
   const b = typeof actual === 'string' && actual ? actual : props.getProperty('LINEAS_UNIR_ACTUAL');
+  const nota = String((typeof comentario === 'string' && comentario) || props.getProperty('LINEAS_UNIR_COMENTARIO') || '').trim();
   const correo = Session.getActiveUser().getEmail();
   // Desde el editor no hay sesión: quien lo corre (y se anota en QUIEN). Con acceso al editor de prod ya es admin.
   const usuario = { correo: correo, nombre: correo + ' (editor, unir número anterior)', esAdmin: true };
@@ -117,9 +156,14 @@ function lineasUnirNumero_(anterior, actual, aplicar) {
     if (!p.seguido) throw new Error('Los cobros no son seguidos: no se junta sin revisarlo a mano.');
     const idNuevo = String(p.nuevo['ID']);
     LineasDatos.actualizarFilas('FACTURAS', p.facturas.map((f) => ({ fila: f._fila, cambios: { 'ID LINEA': idNuevo } })));
-    LineasRepo.registrarMovimiento(LineasRepo.ACCION_CAMBIO_NUMERO, {
-      motivo: 'Cambio de número del proveedor que no se registró en su momento (el cuadre del 29-oct dio de alta ' + p.viejoNum +
-        ' como CANCELADA). ' + p.evidencia.join(' · '), ticket: '',
+    const motivo = p.registrado ? nota || 'Cambio de número que estaba en el historial como edición.'
+      : (nota ? nota + '\n' : '') + 'Cambio de número del proveedor que no se registró en su momento (el cuadre del 29-oct dio de alta ' +
+        p.viejoNum + ' como CANCELADA). ' + p.evidencia.join(' · ');
+    if (p.registrado && p.registrado.accion === LineasRepo.ACCION_CAMBIO_NUMERO) {
+      // El cambio ya está en el historial: solo el comentario
+      if (nota) LineasRepo.registrarMovimiento('NOTA', { motivo: nota, ticket: '' }, usuario, new Date(), { refs: [idNuevo], origen: 'CORRECCION' });
+    } else LineasRepo.registrarMovimiento(LineasRepo.ACCION_CAMBIO_NUMERO, {
+      motivo: motivo, ticket: p.registrado ? p.registrado.ticket : '',
     }, usuario, p.fecha, {
       refs: [idNuevo], numero: p.nuevoNum, antes: { numero: p.viejoNum }, despues: { numero: p.nuevoNum }, origen: 'CORRECCION',
       detalle: { cambios: [{ campo: 'NUMERO TELEFONO', antes: p.viejoNum, despues: p.nuevoNum }] },
@@ -132,7 +176,8 @@ function lineasUnirNumero_(anterior, actual, aplicar) {
   }
   const resumen = (aplicar ? 'APLICADO' : 'REVISIÓN (no se cambió nada)') + ' · ' + p.viejoNum + ' → ' + p.nuevoNum + ' · ' +
     p.facturas.length + (aplicar ? ' facturas pasaron' : ' facturas pasarían') + ' a la línea actual · cambio de número con fecha ' +
-    Utilities.formatDate(p.fecha, LineasDatos.ZONA_APP, 'dd/MM/yyyy') + ' · ' + (aplicar ? 'se borró' : 'se borraría') + ' el registro suelto CANCELADA' +
+    Utilities.formatDate(p.fecha, LineasDatos.ZONA_APP, 'dd/MM/yyyy') + ' · ' + (aplicar ? 'se borró' : 'se borraría') + ' el registro suelto ' + p.estatus +
+    (p.registrado ? ' · el cambio ya estaba en el historial (' + p.registrado.accion + ')' : '') + (nota ? ' · comentario: ' + nota : '') +
     (!p.seguido ? ' · OJO: los cobros no son seguidos; Aplicar no lo hace' : '');
   Logger.log(resumen + '\n' + p.evidencia.join('\n'));
   return resumen;
