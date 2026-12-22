@@ -119,6 +119,41 @@ console.log('6. Política "api" (Líneas): por la API de Sheets, en lote');
   ok(hoja('TICKETS')[1][3] === "'0012" && e.registro.api.length === 0, 'sin la API habilitada: con SpreadsheetApp y paraCelda');
 }
 
+console.log('6b. Google falla un momento al guardar por la API (18-dic): se reintenta');
+const politicaApi = { escritor: 'api', paraApi: (c, v) => ({ valor: v, tal: true }), paraCelda: (c, v) => v };
+{
+  const { e, S, hoja } = entorno({ apiFallas: 2 });
+  const t = S.tabla('libro', 'TICKETS', { politica: politicaApi });
+  S.enLote(() => S.cambiarCeldas(t, [{ fila: 2, cambios: { ESTADO: 'CERRADO' } }]));
+  ok(hoja('TICKETS')[1][2] === 'CERRADO', 'dos respuestas vacías y a la tercera se guarda');
+  ok(e.registro.api.filter((x) => x.falla).length === 2 && e.registro.esperas.join() === '500,1500', 'esperó 0.5 s y 1.5 s entre intentos');
+}
+{
+  const { e, S, hoja } = entorno({ apiFallas: 3 });
+  const t = S.tabla('libro', 'TICKETS', { politica: politicaApi });
+  let error = null;
+  try { S.enLote(() => S.cambiarCeldas(t, [{ fila: 2, cambios: { ESTADO: 'CERRADO' } }])); } catch (x) { error = x; }
+  ok(error && /Google Sheets no respondió al guardar/.test(error.message) && !/403/.test(error.message), 'tres seguidas: lo dice en palabras de la persona (no «403»)');
+  ok(hoja('TICKETS')[1][2] === 'ABIERTO' && e.registro.api.length === 3, 'no escribió y no intentó más de 3 veces');
+}
+{
+  const { e, S } = entorno({ apiFallas: 1, apiFallaTexto: 'Unable to parse range: TICKETS!ZZ' });
+  const t = S.tabla('libro', 'TICKETS', { politica: politicaApi });
+  let error = null;
+  try { S.enLote(() => S.cambiarCeldas(t, [{ fila: 2, cambios: { ESTADO: 'CERRADO' } }])); } catch (x) { error = x; }
+  ok(error && /^API de Sheets: Unable to parse range/.test(error.message) && e.registro.api.length === 1 && !e.registro.esperas.length,
+    'un error que no es pasajero truena a la primera, con el texto de Google');
+}
+{
+  const { S } = entorno();
+  let n = 0;
+  ok(S.llamarApi('leer', () => { if (++n < 2) throw new Error('HTTP 503 Service unavailable'); return 'listo'; }) === 'listo' && n === 2,
+    'llamarApi también reintenta una lectura (LineasDatos.sheetsApi)');
+  let error = null;
+  try { S.llamarApi('leer', () => { throw new Error('Sheets API has not been used in project 1 before or it is disabled. SERVICE_DISABLED'); }); } catch (x) { error = x; }
+  ok(error && /^API de Sheets: /.test(error.message) && /SERVICE_DISABLED/.test(error.message), 'la API sin habilitar no se reintenta y se sigue reconociendo');
+}
+
 console.log('7. Sin bitácora (hoy): nada truena');
 {
   const e = crearEntorno({ libros: { libro: { LOG: [['A', 'B']] } } });

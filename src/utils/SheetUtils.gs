@@ -534,11 +534,38 @@ const SheetUtils = (function () {
   /** Las celdas por la API de Sheets: las de texto tal cual (RAW) y las demás como si se teclearan (fechas) */
   function mandarApi_(libroId, crudos, tecleados) {
     SpreadsheetApp.flush();   // que no queden escrituras de SpreadsheetApp pendientes antes de escribir por la API
-    try {
-      if (crudos.length) Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: crudos }, libroId);
-      if (tecleados.length) Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'USER_ENTERED', data: tecleados }, libroId);
-    } catch (e) {
-      throw new Error('API de Sheets 403: ' + e.message);
+    // Poner valores en celdas fijas se puede repetir sin duplicar nada: se reintenta si Google falla un momento
+    if (crudos.length) llamarApi('guardar', () => Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: crudos }, libroId));
+    if (tecleados.length) llamarApi('guardar', () => Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'USER_ENTERED', data: tecleados }, libroId));
+  }
+
+  /**
+   * Una llamada a la API de Sheets que se puede repetir sin efectos de más (poner valores en celdas fijas, leer). Si
+   * Google falla un momento (respuesta vacía, 429, 5xx, tiempo agotado) se reintenta hasta REINTENTOS_API veces con
+   * espera creciente: el 18-dic una «Respuesta vacía» al guardar dejó el estatus de un equipo sin escribir. Si sigue
+   * fallando, el mensaje lo dice en palabras de la persona. Lo demás (permisos, servicio sin habilitar, un rango
+   * mal armado) truena a la primera con el texto de Google. que = 'guardar' | 'leer'. No sirve para append: repetirlo
+   * agregaría el renglón dos veces.
+   */
+  const REINTENTOS_API = 3;
+  const ESPERAS_API_MS = [500, 1500];
+  const FALLA_PASAJERA_ = /Respuesta vac[ií]a|Empty response|\b(429|500|502|503|504)\b|Rate Limit|Quota exceeded|Backend ?Error|Internal error|Service unavailable|Servicio no disponible|timed? ?out|tiempo de espera|Address unavailable/i;
+  const esFallaPasajera_ = (e) => FALLA_PASAJERA_.test(String(e && e.message)) && !/SERVICE_DISABLED|has not been used|is disabled|PERMISSION_DENIED|permiso/i.test(String(e && e.message));
+
+  function llamarApi(que, fn) {
+    for (let intento = 1; ; intento++) {
+      try {
+        return fn();
+      } catch (e) {
+        if (!esFallaPasajera_(e)) throw new Error('API de Sheets: ' + e.message);
+        if (intento >= REINTENTOS_API) {
+          console.error('API de Sheets: falló ' + intento + ' veces seguidas al ' + que + ': ' + e.message);
+          throw new Error('Google Sheets no respondió al ' + que + ' (una falla momentánea de Google, no de tus datos). ' +
+            'Espera unos segundos y vuelve a intentarlo; si se repite, avisa a Control Interno.');
+        }
+        console.warn('API de Sheets: falla pasajera al ' + que + ' (intento ' + intento + ' de ' + REINTENTOS_API + '): ' + e.message);
+        Utilities.sleep(ESPERAS_API_MS[intento - 1] || ESPERAS_API_MS[ESPERAS_API_MS.length - 1]);
+      }
     }
   }
 
@@ -553,7 +580,7 @@ const SheetUtils = (function () {
   }
   function marcarApiApagada_(error) {
     const m = String(error && error.message);
-    if (!/API de Sheets 403/.test(m) || !/SERVICE_DISABLED|has not been used|is disabled/i.test(m)) return false;
+    if (!/API de Sheets/.test(m) || !/SERVICE_DISABLED|has not been used|is disabled/i.test(m)) return false;
     apiEncendida_ = false;
     try { CacheService.getScriptCache().put('ln_api_sheets_off', '1', 3600); } catch (e) { /* sin caché */ }
     return true;
@@ -810,5 +837,7 @@ const SheetUtils = (function () {
     // Escribir (28-oct): toda escritura de una hoja pasa por aquí
     tabla, agregarFilas, cambiarCeldas, borrarFilas, reemplazarFilas, cambiarColumna,
     asegurarPestana, asegurarColumnas, quitarColumnas, enLote, letraColumna,
+    // Una llamada a la API de Sheets que se puede repetir: reintenta si Google falla un momento (22-dic)
+    llamarApi,
   };
 })();
