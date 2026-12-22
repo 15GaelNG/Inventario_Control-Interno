@@ -40,7 +40,7 @@ function crearEntorno(opciones) {
 
   // locks: cuántas veces se pidió el candado; candadoTomado: si alguien lo tiene ahora mismo
   // api: cada llamada a la API de Sheets (Sheets.Spreadsheets.Values.batchUpdate), para contarlas en las pruebas
-  const registro = { locks: 0, candadoTomado: 0, consola: [], api: [] };
+  const registro = { locks: 0, candadoTomado: 0, consola: [], api: [], esperas: [] };
   /** 'B5' → [5, 2] (renglón, columna; base 1) */
   const deA1 = (a1) => {
     const m = /^([A-Z]+)(\d+)$/.exec(a1);
@@ -156,6 +156,8 @@ function crearEntorno(opciones) {
   const enLocal = (d) => new Date(d.getTime() + DESFASE_MS);
 
   const Utilities = {
+    // Sin esperar de verdad: se anota cuánto se pidió (los reintentos de la API de Sheets)
+    sleep: (ms) => { registro.esperas.push(ms); },
     // Distinto desde el principio: CacheHojas usa los primeros 8 caracteres como versión de la hoja
     getUuid: (() => { let n = 0; return () => (++n).toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000'; })(),
     newBlob: (datos, tipo, nombre) => blob(typeof datos === 'string' ? Buffer.from(datos, 'utf8') : Buffer.from(datos), tipo, nombre),
@@ -222,6 +224,8 @@ function crearEntorno(opciones) {
         Values: {
           batchUpdate(cuerpo, id) {
             if (cfg.apiSheets === false) throw new Error('Sheets API has not been used in project 1 before or it is disabled. SERVICE_DISABLED');
+            // cfg.apiFallas: las primeras N llamadas fallan como el 18-dic (Google contesta vacío) o con cfg.apiFallaTexto
+            if (cfg.apiFallas > 0) { cfg.apiFallas--; registro.api.push({ falla: true }); throw new Error(cfg.apiFallaTexto || 'No se ha podido llamar a la API sheets.spreadsheets.values.batchUpdate; error: Respuesta vacía'); }
             registro.api.push({ libro: id, modo: cuerpo.valueInputOption, celdas: cuerpo.data.length });
             cuerpo.data.forEach((d) => {
               const m = /^'((?:[^']|'')*)'!([A-Z]+\d+)$/.exec(d.range);

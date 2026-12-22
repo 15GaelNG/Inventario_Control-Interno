@@ -427,7 +427,7 @@ const LineasDatos = (function () {
   }
 
   function marcarApiSinHabilitar_(error) {
-    if (!/API de Sheets 403/.test(String(error && error.message)) || !/SERVICE_DISABLED|has not been used|is disabled/i.test(String(error.message))) return false;
+    if (!/API de Sheets/.test(String(error && error.message)) || !/SERVICE_DISABLED|has not been used|is disabled/i.test(String(error.message))) return false;
     bd.apiSheets = false;
     CacheService.getScriptCache().put('ln_api_sheets_off', '1', 3600);
     return true;
@@ -503,15 +503,12 @@ const LineasDatos = (function () {
    * Llama al servicio avanzado Sheets v4 (declarado en appsscript.json) en vez de UrlFetchApp:
    * misma forma de respuesta que la API REST (camelCase), así que el resto del archivo no cambia.
    * Si el servicio no está habilitado en el proyecto, lanza un mensaje que marcarApiSinHabilitar_
-   * reconoce igual que antes (contiene "API de Sheets 403" y el texto de "servicio no habilitado").
+   * reconoce (contiene "API de Sheets" y el texto de "servicio no habilitado"). Una falla pasajera de Google se
+   * reintenta (SheetUtils.llamarApi, 22-dic).
    */
   function sheetsApi(ruta, cuerpo) {
-    try {
-      if (ruta === '/values:batchGetByDataFilter') return Sheets.Spreadsheets.Values.batchGetByDataFilter(cuerpo, id());
-      throw new Error('Ruta de la API de Sheets no soportada: ' + ruta);
-    } catch (e) {
-      throw new Error('API de Sheets 403: ' + e.message);
-    }
+    if (ruta !== '/values:batchGetByDataFilter') throw new Error('Ruta de la API de Sheets no soportada: ' + ruta);
+    return SheetUtils.llamarApi('leer', () => Sheets.Spreadsheets.Values.batchGetByDataFilter(cuerpo, id()));
   }
 
   // ---------------- Escritura ----------------
