@@ -134,7 +134,9 @@ const LineasAcciones = (function () {
    * La línea que se pone sigue al equipo (opción A): USO si está en uso, DISPONIBLE si está guardado. La responsiva es
    * obligatoria cuando el equipo queda con su responsable y otra línea (en USO; usuario, 8-oct, como D5.2): se captura
    * antes y se guarda junto con el cambio, como en Reasignar; su COMENTARIO es el de la acción. Sin responsiva, el
-   * comentario viene en datos.comentario. Regresa { id, responsivaId, equipoId, filas }.
+   * comentario viene en datos.comentario. datos.sinResponsiva (usuario, 23-dic): la línea ya es de quien tiene el equipo
+   * (o el equipo no tiene a nadie) y sigue valiendo la responsiva más reciente; solo se acomoda cómo está guardado
+   * (lineaYaEsSuya_). Regresa { id, responsivaId, equipoId, filas }.
    */
   function vincular(datos, usuario, puedeVerSecretos) {
     const d = datos || {};
@@ -149,7 +151,8 @@ const LineasAcciones = (function () {
     let responsivaLigas = {};
     let comentario = '';
     let ticket = '';
-    if (conResponsiva) {
+    const sinResponsiva = conResponsiva && !!d.sinResponsiva;
+    if (conResponsiva && !sinResponsiva) {
       if (!d.responsiva) throw new Error('Falta la responsiva: el equipo queda con su responsable y otra línea.');
       const r = LineasCaptura.guardarResponsiva(d.responsiva, usuario, puedeVerSecretos, {
         ref: { equipoId: equipoId }, modo: 'LINEA', lineaFila: LineasRepo.leerRegistroObligatorio(lineaId, 'la línea'),
@@ -169,7 +172,7 @@ const LineasAcciones = (function () {
       comentario = txt(d.comentario);
       ticket = txt(d.ticket);
       if (comentario.length <= 3) throw new Error('Escribe el comentario (queda en el historial).');
-      LineasDatos.conCandado(() => { hecho = aplicarVinculo_(equipoId, lineaId, d.anterior, comentario, ticket, usuario, new Date()); });
+      LineasDatos.conCandado(() => { hecho = aplicarVinculo_(equipoId, lineaId, d.anterior, comentario, ticket, usuario, new Date(), { sinResponsiva: sinResponsiva }); });
     }
     // La línea que deja el equipo y va a cancelación entra a la bandeja de Pau, como con «Mandar a cancelación»; su motivo
     // sale del adendum (13-oct)
@@ -195,8 +198,24 @@ const LineasAcciones = (function () {
   }
 
   /**
+   * ¿Se vincula sin responsiva nueva? (usuario, 23-dic: NUCO 0583, 1594 y 1696). Solo una línea suelta en USO cuya persona
+   * es la que tiene el equipo, o el equipo no tiene a nadie: lo que la persona tiene no cambia y su responsiva más reciente
+   * sigue valiendo. Regresa su responsable o lanza el error.
+   */
+  function lineaYaEsSuya_(lineaFila, fE) {
+    const suya = txt(LineasUtil.col(lineaFila, 'RESPONSABLE'));
+    const delEquipo = sinAcentos_(LineasUtil.col(fE, 'RESPONSABLE'));
+    if (LineasRepo.TIPOS_CON_EQUIPO[may(LineasUtil.col(lineaFila, 'TIPO'))] || may(LineasUtil.col(lineaFila, 'ESTATUS LINEA')) !== 'USO' || !suya ||
+      (delEquipo && delEquipo !== sinAcentos_(suya))) {
+      throw new Error('Sin responsiva nueva solo se vincula una línea suelta en USO de la misma persona que tiene el equipo: firma la responsiva.');
+    }
+    return suya;
+  }
+
+  /**
    * El cambio en sí (dentro del candado): separa lo que haga falta, pone la línea y deja un movimiento. opciones.firma:
-   * quien firma la responsiva (lineaSueltaVinculable_).
+   * quien firma la responsiva (lineaSueltaVinculable_); opciones.sinResponsiva: lineaYaEsSuya_ (si el equipo no tiene a
+   * nadie, la persona de la línea pasa a la asignación de los dos).
    */
   function aplicarVinculo_(equipoId, lineaId, anterior, comentario, ticket, usuario, ahora, opciones) {
     const col = LineasUtil.col;
@@ -225,6 +244,9 @@ const LineasAcciones = (function () {
     let desde = '';
     // De qué NUCO salió y a cuál llegó cada línea que se mueve: lo enseña el historial de la línea (usuario, 16-dic)
     const nucos = [];
+    const sinResponsiva = !!(opciones && opciones.sinResponsiva);
+    if (sinResponsiva && !lineaFila) throw new Error('Elige la línea.');
+    const firma = sinResponsiva ? lineaYaEsSuya_(lineaFila, fE) : opciones && opciones.firma;
     let lineaQueLlega = lineaFila ? txt(col(lineaFila, 'ID LINEA')) || txt(lineaFila['ID']) : '';
     let nucoDeDonde = '';
     if (lineaFila) {
@@ -241,7 +263,7 @@ const LineasAcciones = (function () {
         s.refs.forEach((x) => refs.push(x));
         tocados.push(txt(lineaFila['ID']), s.idLinea);
         lineaQueLlega = s.idLinea;
-      } else if (!lineaSueltaVinculable_(lineaFila, opciones && opciones.firma)) {
+      } else if (!lineaSueltaVinculable_(lineaFila, firma)) {
         const estatusLinea = may(col(lineaFila, 'ESTATUS LINEA'));
         const suya = txt(col(lineaFila, 'RESPONSABLE'));
         throw new Error(estatusLinea === 'USO' && suya
@@ -265,7 +287,15 @@ const LineasAcciones = (function () {
       // La misma escritura que ponerle línea a un equipo en Editar (LineasEscritura.lineaParaEquipo_): la encuentra por
       // su número, cierra su asignación de suelta y queda en la del equipo, con el estatus que le toca
       const f2 = LineasRepo.leerRegistroObligatorio(equipoId, 'el equipo');
-      const g = LineasRepo.guardarCambiosRegistro(f2, { 'NUMERO TELEFONO': numeroNuevo, 'NUMERO SIM': txt(col(lineaFila, 'NUMERO SIM')) }, usuario, ahora);
+      const cambiosEquipo = { 'NUMERO TELEFONO': numeroNuevo, 'NUMERO SIM': txt(col(lineaFila, 'NUMERO SIM')) };
+      // Sin responsiva y el equipo sin nadie: la persona (y su ubicación) son las de la línea, que ya era suya
+      if (sinResponsiva && !txt(col(f2, 'RESPONSABLE'))) {
+        ['ID PERSONA'].concat(PERSONA_DE_RESPONSIVA.map(([destino]) => destino)).forEach((c) => {
+          const v = txt(col(lineaFila, c));
+          if (v) cambiosEquipo[c] = v;
+        });
+      }
+      const g = LineasRepo.guardarCambiosRegistro(f2, cambiosEquipo, usuario, ahora);
       (g.campos || []).forEach((c) => campos.push(c));
       (g.refs || []).forEach((x) => refs.push(x));
     }
@@ -273,7 +303,8 @@ const LineasAcciones = (function () {
     LineasRepo.registrarMovimiento(accion, { motivo: comentario, ticket: ticket }, usuario, ahora, {
       refs: refs, nuco: nuco, numero: numeroNuevo || numeroAnterior,
       antes: { numero: numeroAnterior }, despues: { numero: numeroNuevo },
-      detalle: { cambios: nucos.concat(campos), desde: desde || undefined, anteriorACancelacion: !!anteriorACancelar || undefined },
+      detalle: { cambios: nucos.concat(campos), desde: desde || undefined, anteriorACancelacion: !!anteriorACancelar || undefined,
+        sinResponsiva: sinResponsiva || undefined },
     });
     return { tocados: tocados, anteriorACancelar: anteriorACancelar, nuco: nuco };
   }

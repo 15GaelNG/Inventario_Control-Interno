@@ -112,6 +112,20 @@
         return String(fila.estatus || '').trim().toUpperCase() === 'USO' && !!antes && antes === nombre((valores || {}).RESPONSABLE);
       }
 
+      const RESPONSIVA_NUEVA = 'FIRMAR UNA NUEVA';
+      const RESPONSIVA_RECIENTE = 'USAR LA MÁS RECIENTE (LA LÍNEA YA ES SUYA)';
+
+      /**
+       * ¿La línea suelta ya es de quien tiene el equipo (o el equipo no tiene a nadie)? Entonces se vincula sin responsiva
+       * nueva: lo mismo que pide el servidor (LineasAcciones.lineaYaEsSuya_).
+       */
+      function lineaYaEsDelEquipo(linea, equipo) {
+        const nombre = (x) => Formato.normal(x).replace(/\s+/g, ' ').trim();
+        const suya = nombre(linea && linea.responsable);
+        const delEquipo = nombre(equipo && equipo.responsable);
+        return !!linea && linea.suelta && String(linea.estatus || '').trim().toUpperCase() === 'USO' && !!suya && (!delEquipo || delEquipo === suya);
+      }
+
       /** La fila del índice de un equipo o una línea (para abrir la Responsiva desde un botón que solo trae el id). */
       function filaDelIndice(tipo, id) {
         const ix = memoria.indice || { equipos: [], lineas: [] };
@@ -502,6 +516,12 @@
           elementos.push(campo('_NUCO', 'NUCO', 'listaAbierta', { opciones: equiposLibres.map((e) => String(e.nuco)), soloLista: true,
             sugerencias: 'EQUIPOS_SIN_LINEA', mensaje: 'ELIGE UN NUCO SIN LÍNEA', valor: elegido.nuco || '' }));
         }
+        // Responsiva nueva o la más reciente (usuario, 23-dic): la más reciente solo si la línea ya es de quien tiene el equipo
+        // (LineasAcciones.lineaYaEsSuya_; se revisa al guardar, con la línea elegida)
+        const conLineaNueva = modo === 'VINCULAR_LINEA' || modo === 'CAMBIAR_LINEA';
+        if (conLineaNueva && equipoActual && may(equipoActual.estatus) === 'USO') {
+          elementos.push(campo('_RESPONSIVA', 'Responsiva', 'lista', { opciones: [RESPONSIVA_NUEVA, RESPONSIVA_RECIENTE], valor: RESPONSIVA_NUEVA }));
+        }
         // La que deja el equipo (en Cambiar de equipo se va con la línea: no se pregunta)
         if (modo === 'CAMBIAR_LINEA' || modo === 'DESVINCULAR') {
           elementos.push(campo('_ANTERIOR', 'La línea ' + (numeroActual || '') + ' queda', 'lista', { opciones: ['DISPONIBLE', 'MANDAR A CANCELACIÓN'], valor: 'DISPONIBLE' }));
@@ -535,7 +555,15 @@
             lineaId: linea ? linea.id : (modo === 'VINCULAR_EQUIPO' || modo === 'CAMBIAR_EQUIPO' ? fila.id : ''),
             anterior: v._ANTERIOR === 'MANDAR A CANCELACIÓN' ? 'CANCELACION' : 'DISPONIBLE',
           };
-          const conResponsiva = !!datos.lineaId && may(equipo.estatus) === 'USO';
+          let conResponsiva = !!datos.lineaId && may(equipo.estatus) === 'USO';
+          if (conResponsiva && v._RESPONSIVA === RESPONSIVA_RECIENTE) {
+            if (!lineaYaEsDelEquipo(linea, equipo)) {
+              mostrarErrorCaptura('La responsiva más reciente solo sirve si la línea ya es de ' + (equipo.responsable || 'quien tiene el equipo') + ': firma una nueva.');
+              return;
+            }
+            datos.sinResponsiva = true;
+            conResponsiva = false;
+          }
           const listo = (r) => {
             if (!r) return null;
             return aplicarCambiosIndice(r.filas).then(() => {

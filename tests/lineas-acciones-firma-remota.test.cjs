@@ -52,7 +52,7 @@ test('responsiva(): sin nada diferido, sigue como antes (pdfPendiente, sin pendi
 
 test('vincular(): mismo arreglo (propagar pendiente/ligas de la responsiva) -- aplicarVinculo_ es muy pesado para correr aquí', () => {
   const acc = read('src/services/lineas/LineasAcciones.gs');
-  const fn = acc.slice(acc.indexOf('  function vincular('), acc.indexOf('  /** El cambio en sí'));
+  const fn = acc.slice(acc.indexOf('  function vincular('), acc.indexOf('  function lineaSueltaVinculable_('));
   assert.match(fn, /responsivaPendiente = !!r\.pendiente;/);
   assert.match(fn, /responsivaLigas = r\.ligas \|\| \{\};/);
   assert.match(fn, /if \(responsivaPendiente\) return \{ id: responsivaId, responsivaId: responsivaId, equipoId: equipoId, pendiente: true, ligas: responsivaLigas, filas: filas \};/);
