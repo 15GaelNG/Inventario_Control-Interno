@@ -458,7 +458,12 @@ const LineasCaptura = (function () {
     // La responsiva es la acción (pendiente 2.49, usuario 16-oct): empieza con la persona que lo tiene (si firma ella,
     // es renovación); si está en resguardo o DISPONIBLE no tiene persona y se elige aquí (reasignación)
     const sinPersona = String(valorLinea_(fila, sinEquipo ? 'ESTATUS LINEA' : 'ESTATUS EQUIPO')).trim().toUpperCase() !== 'USO';
-    const persona = (c) => (sinPersona ? '' : v(columnaFicha_(c)));
+    // El equipo en USO sin nadie (sin asignación, como el NUCO 1696) y la línea que se pone en USO con su persona: la
+    // responsiva empieza con la de la línea, que es quien debe firmarla (LineasAcciones.lineaSueltaVinculable_; 23-dic)
+    const responsableDe = (f) => String(valorLinea_(f, 'RESPONSABLE') || '').trim();
+    const personaDe = conLinea && lineaFila && !responsableDe(fila) && responsableDe(lineaFila) &&
+      String(valorLinea_(lineaFila, 'ESTATUS LINEA')).trim().toUpperCase() === 'USO' ? lineaFila : fila;
+    const persona = (c) => (sinPersona ? '' : valorLinea_(personaDe, columnaFicha_(c)));
     const ro = (columna, etiqueta, valor) => campo_(columna, etiqueta, 'texto', { valor: valor, soloLectura: true });
     const ed = (columna, etiqueta, control, valor, extra) => campo_(columna, etiqueta, control, Object.assign({ valor: valor }, extra || {}));
     // La línea, fija (usuario, 16-oct: lo que pasa a la ficha es de la persona y del equipo): se cambia con Vincular o

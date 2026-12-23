@@ -483,3 +483,39 @@ test('la suelta que ya estaba EN PROCESO DE CANCELACION con persona: al guardarl
   assert.strictEqual(nueva['RESPONSABLE'], '');
   assert.strictEqual(t.hojas.LINEAS[2]['ESTATUS LINEA'], 'EN PROCESO DE CANCELACION');
 });
+
+// El equipo en USO sin asignación vigente (la migración del 4-oct les cerró la suya a los NUCO 0583, 1594 y 1696): al
+// ponerle una línea, equipo y línea quedan juntos en una asignación con persona. Antes se abría con la línea sola y el
+// equipo seguía sin nada (23-dic, NUCO 1594 vinculado dos veces sin que quedara)
+const SIN_ASIGNACION = Object.assign({}, BASE, {
+  EQUIPOS: BASE.EQUIPOS.concat([{ 'ID': 'EQU-5', 'NUCO': '1696', 'TIPO DE EQUIPO': 'CELULAR', 'MODELO': 'MOTO G56', 'IMEI': '555', 'ESTATUS EQUIPO': 'USO' }]),
+  ASIGNACIONES: BASE.ASIGNACIONES.concat([
+    { 'ID': 'ASG-6', 'TIPO': 'PERSONA', 'ID LINEA': '', 'ID EQUIPO': 'EQU-5', 'RESPONSABLE': 'LUIS', 'FECHA INICIO': '', 'FECHA FIN': '2026-10-04T12:00:00Z' },
+  ]),
+});
+
+test('equipo en USO sin asignación: la línea suelta en USO de su persona queda con él en una sola asignación', () => {
+  const t = cargar(SIN_ASIGNACION);
+  t.guardar('EQU-5', { 'NUMERO TELEFONO': '4461456538', 'RESPONSABLE': 'LUIS', 'SEDE': 'QUERETARO' });
+  assert.ok(t.hojas.ASIGNACIONES.find((a) => a['ID'] === 'ASG-3')['FECHA FIN'] instanceof Date, 'se cierra la de la línea sola');
+  const vigentes = t.vigentes().filter((a) => a['ID EQUIPO'] === 'EQU-5' || a['ID LINEA'] === 'LIN-C');
+  assert.strictEqual(vigentes.length, 1);
+  assert.deepStrictEqual([vigentes[0]['TIPO'], vigentes[0]['ID EQUIPO'], vigentes[0]['ID LINEA'], vigentes[0]['RESPONSABLE']], ['PERSONA', 'EQU-5', 'LIN-C', 'LUIS']);
+  assert.strictEqual(t.registro('EQU-5')['NUMERO TELEFONO'], '4461456538');
+});
+
+test('el equipo vendido sin asignación sigue sin ninguna al corregirlo', () => {
+  const t = cargar(BASE);
+  t.guardar('EQU-3', { 'MODELO': 'MOTO G' });
+  assert.ok(!t.vigentes().some((a) => a['ID EQUIPO'] === 'EQU-3'));
+});
+
+test('equipo en USO sin asignación, como lo hace Vincular: primero el número y luego la persona de la responsiva', () => {
+  const t = cargar(SIN_ASIGNACION);
+  t.guardar('EQU-5', { 'NUMERO TELEFONO': '4461456538', 'NUMERO SIM': '' }); // LineasAcciones.aplicarVinculo_
+  t.olvidar();
+  t.guardar('EQU-5', { 'RESPONSABLE': 'LUIS', 'PUESTO': 'ASESOR' }, { tolerante: true, corregir: true }); // la responsiva
+  const vigentes = t.vigentes().filter((a) => a['ID EQUIPO'] === 'EQU-5' || a['ID LINEA'] === 'LIN-C');
+  assert.strictEqual(vigentes.length, 1);
+  assert.deepStrictEqual([vigentes[0]['ID EQUIPO'], vigentes[0]['ID LINEA'], vigentes[0]['RESPONSABLE'], vigentes[0]['PUESTO']], ['EQU-5', 'LIN-C', 'LUIS', 'ASESOR']);
+});

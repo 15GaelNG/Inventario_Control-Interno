@@ -55,6 +55,20 @@
       return s === 'RESGUARDO' || s === 'POR RECIBIR' ? 'resguardo' : 'venta';
     }
     const zonaLinea = (l) => (USO_LINEA.indexOf(may(l.estatus)) >= 0 ? 'uso' : 'cancelacion');
+    /**
+     * ¿Se le puede poner la línea suelta `l` al equipo `e`? DISPONIBLE, siempre; en USO, solo a un equipo en USO cuyo
+     * responsable es el de la línea o que no tiene nadie: la responsiva la firma esa persona (23-dic, NUCO 1696). Lo mismo
+     * que revisa el servidor (LineasAcciones.lineaSueltaVinculable_). La usa también la ventana de Vincular.
+     */
+    function lineaVinculable(l, e) {
+      if (!l || !l.numero) return false;
+      const s = may(l.estatus);
+      if (s === 'DISPONIBLE') return true;
+      const nombre = (x) => normal(x).replace(/\s+/g, ' ').trim();
+      const suya = nombre(l.responsable);
+      const delEquipo = nombre(e && e.responsable);
+      return s === 'USO' && !!suya && !!e && may(e.estatus) === 'USO' && (!delEquipo || delEquipo === suya);
+    }
     const arrastraEquipo = (e) => zonaEquipo(e) !== 'venta' || VENTA.indexOf(may(e.estatus)) >= 0;
     const capaDe = (g) => (g.zona === 'uso' ? (g.persona ? 'personas' : 'sueltos') : g.zona);
 
@@ -225,7 +239,11 @@
             if (d.linea) return { aviso: 'NUCO ' + e.nuco + ' ya tiene línea: desvincúlala primero' };
             return { tipo: 'vinculo', modo: 'CAMBIAR_EQUIPO', fila: l, linea: l, desde: o.equipo, hacia: e, pre: { nuco: String(e.nuco) } };
           }
-          if (may(l.estatus) !== 'DISPONIBLE' || !l.numero) return { aviso: 'Solo se vinculan líneas DISPONIBLE (' + (l.numero || 'sin número') + ' está en ' + (may(l.estatus) || 'sin estatus') + ')' };
+          if (!lineaVinculable(l, e)) {
+            return { aviso: may(l.estatus) === 'USO' && l.responsable
+              ? 'La línea ' + l.numero + ' es de ' + l.responsable + ': solo va a un equipo en USO suyo o sin responsable'
+              : 'Solo se vinculan líneas DISPONIBLE (' + (l.numero || 'sin número') + ' está en ' + (may(l.estatus) || 'sin estatus') + ')' };
+          }
           return { tipo: 'vinculo', modo: d.linea ? 'CAMBIAR_LINEA' : 'VINCULAR_LINEA', fila: e, linea: l, anterior: d.linea || null, hacia: e, pre: { linea: String(l.numero) } };
         }
         if (d.tipo === 'caja') {
@@ -1106,6 +1124,6 @@
       return { pintar: pintar };
     }
 
-    return { montar: montar, agrupar: agrupar, red: red, cajaDe: cajaDe, clavesDe: clavesDe, alSoltar: alSoltar, describir: describir, CAPAS: CAPAS };
+    return { montar: montar, agrupar: agrupar, red: red, cajaDe: cajaDe, clavesDe: clavesDe, alSoltar: alSoltar, describir: describir, lineaVinculable: lineaVinculable, CAPAS: CAPAS };
   })();
 </script>

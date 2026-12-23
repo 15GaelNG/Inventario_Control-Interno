@@ -157,7 +157,7 @@ const LineasAcciones = (function () {
           comentario = txt(valores['COMENTARIO']);
           ticket = txt(valores['TICKET']);
           if (comentario.length <= 3) throw new Error('Escribe el comentario (queda en el historial).');
-          hecho = aplicarVinculo_(equipoId, lineaId, d.anterior, comentario, ticket, usuario, ahora);
+          hecho = aplicarVinculo_(equipoId, lineaId, d.anterior, comentario, ticket, usuario, ahora, { firma: valores['RESPONSABLE'] });
           return { id: equipoId };
         },
       });
@@ -182,8 +182,23 @@ const LineasAcciones = (function () {
     return { id: responsivaId || equipoId, responsivaId: responsivaId, equipoId: equipoId, pdfPendiente: !!responsivaId, filas: filas };
   }
 
-  /** El cambio en sí (dentro del candado): separa lo que haga falta, pone la línea y deja un movimiento. */
-  function aplicarVinculo_(equipoId, lineaId, anterior, comentario, ticket, usuario, ahora) {
+  /**
+   * ¿Se le pone esta línea suelta al equipo? DISPONIBLE, siempre. En USO, solo si quien firma la responsiva es la misma
+   * persona que ya la tiene (usuario, 23-dic: NUCO 1696 y su 5610501521, de Samuel López; antes había que quitarle el
+   * responsable en Corregir). La pantalla pregunta lo mismo (LineasVinculos.lineaVinculable).
+   */
+  function lineaSueltaVinculable_(lineaFila, firma) {
+    const estatus = may(LineasUtil.col(lineaFila, 'ESTATUS LINEA'));
+    if (estatus === 'DISPONIBLE') return true;
+    const suya = sinAcentos_(LineasUtil.col(lineaFila, 'RESPONSABLE'));
+    return estatus === 'USO' && !!suya && suya === sinAcentos_(firma);
+  }
+
+  /**
+   * El cambio en sí (dentro del candado): separa lo que haga falta, pone la línea y deja un movimiento. opciones.firma:
+   * quien firma la responsiva (lineaSueltaVinculable_).
+   */
+  function aplicarVinculo_(equipoId, lineaId, anterior, comentario, ticket, usuario, ahora, opciones) {
     const col = LineasUtil.col;
     const fE = LineasRepo.leerRegistroObligatorio(equipoId, 'el equipo');
     const nuco = LineasUtil.nucoVisible(col(fE, 'NUCO')) || '';
@@ -226,9 +241,12 @@ const LineasAcciones = (function () {
         s.refs.forEach((x) => refs.push(x));
         tocados.push(txt(lineaFila['ID']), s.idLinea);
         lineaQueLlega = s.idLinea;
-      } else if (may(col(lineaFila, 'ESTATUS LINEA')) !== 'DISPONIBLE') {
-        throw new Error('La línea ' + numeroNuevo + ' está en ' + (may(col(lineaFila, 'ESTATUS LINEA')) || 'blanco') +
-          ': solo se vinculan líneas DISPONIBLE (quítale el responsable en Corregir).');
+      } else if (!lineaSueltaVinculable_(lineaFila, opciones && opciones.firma)) {
+        const estatusLinea = may(col(lineaFila, 'ESTATUS LINEA'));
+        const suya = txt(col(lineaFila, 'RESPONSABLE'));
+        throw new Error(estatusLinea === 'USO' && suya
+          ? 'La línea ' + numeroNuevo + ' es de ' + suya + ': se vincula si la responsiva la firma esa persona (o quítale el responsable en Corregir).'
+          : 'La línea ' + numeroNuevo + ' está en ' + (estatusLinea || 'blanco') + ': solo se vinculan líneas DISPONIBLE o en USO de quien firma la responsiva.');
       }
     }
     let numeroAnterior = '';

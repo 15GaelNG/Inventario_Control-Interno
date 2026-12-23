@@ -100,8 +100,14 @@ test('alSoltar: en el lienzo cada movimiento abre la acción de siempre con lo q
   assert.match(V.alSoltar(deEquipo, { tipo: 'equipo', fila: e('E12'), linea: l('L1') }).aviso, /ya tiene línea/);
   // Soltar en el lienzo vacío solo mueve (desvincular es con las tijeras)
   assert.equal(V.alSoltar(deEquipo, null), null);
-  // Solo líneas DISPONIBLE y equipos en USO o RESGUARDO, como LineasAcciones.vincular
-  assert.match(V.alSoltar({ tipo: 'linea', fila: l('L4'), equipo: null }, { tipo: 'equipo', fila: sinLinea, linea: null }).aviso, /DISPONIBLE/);
+  // Líneas DISPONIBLE, o en USO de la persona del equipo (o de un equipo en USO sin nadie, 23-dic: NUCO 1696), y equipos
+  // en USO o RESGUARDO, como LineasAcciones.vincular
+  const deAna = { tipo: 'linea', fila: l('L4'), equipo: null };
+  assert.equal(V.alSoltar(deAna, { tipo: 'equipo', fila: sinLinea, linea: null }).modo, 'VINCULAR_LINEA');
+  assert.equal(V.alSoltar(deAna, { tipo: 'equipo', fila: Object.assign({}, sinLinea, { responsable: '' }), linea: null }).modo, 'VINCULAR_LINEA');
+  assert.match(V.alSoltar(deAna, { tipo: 'equipo', fila: Object.assign({}, sinLinea, { responsable: 'LUIS' }), linea: null }).aviso, /es de ANA RUIZ/);
+  assert.match(V.alSoltar(deAna, { tipo: 'equipo', fila: Object.assign({}, e('E13'), { lineaId: null }), linea: null }).aviso, /es de ANA RUIZ/);
+  assert.match(V.alSoltar({ tipo: 'linea', fila: l('L5'), equipo: null }, { tipo: 'equipo', fila: sinLinea, linea: null }).aviso, /DISPONIBLE/);
   assert.match(V.alSoltar(suelta, { tipo: 'equipo', fila: e('E20'), linea: null }).aviso, /USO o RESGUARDO/);
   // Cajas: cancelación, resguardo, venta; reasignar sobre una persona
   assert.deepEqual(V.alSoltar(suelta, { tipo: 'caja', caja: 'cancelacion' }), { tipo: 'cancelacion', fila: l('L3') });
@@ -197,7 +203,7 @@ test('Líneas Telefónicas: Vínculos es un modo de la lista y abre las ventanas
   assert.match(js, /else if \(a\.tipo === 'resguardo'\) abrirResguardo\(\[a\.fila\], \{ estatus: a\.estatus \}\);/);
   assert.match(js, /else if \(a\.tipo === 'responsiva'\) abrirResponsiva\('equipo', a\.fila, a\.persona\);/);
   // Lo soltado llega ya elegido a la ventana de Vincular
-  assert.match(js, /mensaje: 'ELIGE UNA LÍNEA DISPONIBLE', valor: elegido\.linea \|\| '' \}/);
+  assert.match(js, /mensaje: 'ELIGE UNA LÍNEA DISPONIBLE \(O EN USO DE ESTA PERSONA\)', valor: elegido\.linea \|\| '' \}/);
   assert.match(js, /mensaje: 'ELIGE UN NUCO SIN LÍNEA', valor: elegido\.nuco \|\| '' \}/);
   // El permiso y el espacio existen antes de la carga inicial (aplicarModoVista los usa al entrar)
   const permiso = js.indexOf('const puedeOperar = () => puedeEditarModulo(');
@@ -216,4 +222,20 @@ test('Vínculos es una idea que no sale a producción: apagada ahí como Help De
   assert.match(js, /if \(boton\) boton\.remove\(\);/);
   assert.match(js, /const espacioVinculos = vinculosApagado \? \{ pintar: \(\) => \{\} \} : LineasVinculos\.montar\(/);
   assert.match(js, /if \(vinculosApagado && memoria\.modoVista === 'vinculos'\) memoria\.modoVista = 'tabla';/);
+});
+
+test('lineaVinculable: la regla de la ventana de Vincular y del lienzo es la misma que la del servidor', () => {
+  const ana = { numero: '4425550190', estatus: 'USO', responsable: 'Ana Ruíz' };
+  const usoDeAna = { estatus: 'USO', responsable: 'ANA RUIZ' };
+  assert.ok(V.lineaVinculable({ numero: '1', estatus: 'DISPONIBLE' }, { estatus: 'RESGUARDO', responsable: '' }));
+  assert.ok(V.lineaVinculable(ana, usoDeAna), 'sin acentos ni mayúsculas');
+  assert.ok(V.lineaVinculable(ana, { estatus: 'USO', responsable: '' }), 'equipo en USO sin nadie');
+  assert.ok(!V.lineaVinculable(ana, { estatus: 'USO', responsable: 'LUIS' }));
+  assert.ok(!V.lineaVinculable(ana, { estatus: 'RESGUARDO', responsable: '' }), 'sin responsiva no hay quién firme');
+  assert.ok(!V.lineaVinculable({ numero: '1', estatus: 'USO', responsable: '' }, usoDeAna));
+  assert.ok(!V.lineaVinculable({ numero: '', estatus: 'DISPONIBLE' }, usoDeAna));
+  const acc = fs.readFileSync(path.join(root, 'src/services/lineas/LineasAcciones.gs'), 'utf8');
+  assert.match(acc, /function lineaSueltaVinculable_\(lineaFila, firma\)/);
+  assert.match(acc, /hecho = aplicarVinculo_\(equipoId, lineaId, d\.anterior, comentario, ticket, usuario, ahora, \{ firma: valores\['RESPONSABLE'\] \}\);/);
+  assert.match(LINEAS, /ix\.lineas\.filter\(\(l\) => l\.suelta && LineasVinculos\.lineaVinculable\(l, equipoActual\)\)/);
 });

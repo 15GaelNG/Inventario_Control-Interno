@@ -488,14 +488,15 @@
         const subtitulo = equipoActual ? ['NUCO ' + (equipoActual.nuco || '—'), equipoActual.modelo, numeroActual].filter(Boolean).join(' · ')
           : 'Línea ' + (fila.numero || '—');
         const may = (x) => String(x || '').trim().toUpperCase();
-        const lineasLibres = ix.lineas.filter((l) => l.suelta && may(l.estatus) === 'DISPONIBLE' && l.numero);
+        // DISPONIBLE, o en USO de quien tiene el equipo (o sin nadie): la firma esa persona (LineasVinculos.lineaVinculable)
+        const lineasLibres = ix.lineas.filter((l) => l.suelta && LineasVinculos.lineaVinculable(l, equipoActual));
         const equiposLibres = ix.equipos.filter((e) => e.nuco && !e.lineaId && ['USO', 'RESGUARDO'].indexOf(may(e.estatus)) >= 0 && e.id !== fila.equipoId);
         const campo = (columna, etiqueta, control, extra) => Object.assign({ tipo: 'campo', columna: columna, etiqueta: etiqueta, control: control,
           requerido: 'SIEMPRE', mostrar: 'SIEMPRE', editable: 'SIEMPRE', soloLectura: false, valor: '' }, extra || {});
         const elementos = [{ tipo: 'titulo', texto: titulo.toUpperCase(), icono: modo === 'DESVINCULAR' ? 'unlink' : 'link' }];
         if (modo === 'VINCULAR_LINEA' || modo === 'CAMBIAR_LINEA') {
           elementos.push(campo('_LINEA', 'Línea', 'listaAbierta', { opciones: lineasLibres.map((l) => String(l.numero)), soloLista: true,
-            sugerencias: 'LINEAS_DISPONIBLES', mensaje: 'ELIGE UNA LÍNEA DISPONIBLE', valor: elegido.linea || '' }));
+            sugerencias: 'LINEAS_DISPONIBLES', mensaje: 'ELIGE UNA LÍNEA DISPONIBLE (O EN USO DE ESTA PERSONA)', valor: elegido.linea || '' }));
         }
         if (modo === 'VINCULAR_EQUIPO' || modo === 'CAMBIAR_EQUIPO') {
           elementos.push(campo('_NUCO', 'NUCO', 'listaAbierta', { opciones: equiposLibres.map((e) => String(e.nuco)), soloLista: true,

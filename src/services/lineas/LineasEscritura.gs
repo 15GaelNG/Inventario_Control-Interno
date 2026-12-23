@@ -342,7 +342,11 @@ const LineasEscritura = (function () {
     aplicar.forEach((x) => { ({ E: pE, L: pL, D: pD })[x.hoja][x.columna] = x.despues; });
 
     // 4) Dónde vive cada parte después del cambio
-    const claseActual = a ? may(a['TIPO']) : null;
+    // Un equipo en USO o RESGUARDO sin asignación vigente (la migración del 4-oct les cerró la suya a 3: NUCO 0583, 1594 y
+    // 1696) vive donde dice su estatus. Sin esto quedaba fuera de todas: al vincularle una línea, la asignación nueva se
+    // abría con la línea sola y el equipo seguía sin nada (23-dic, NUCO 1594)
+    const deSuEstatus = e && !a ? clase_('equipo', e['ESTATUS EQUIPO']) : null;
+    const claseActual = a ? may(a['TIPO']) : (deSuEstatus === 'PERSONA' || deSuEstatus === 'RESGUARDO' ? deSuEstatus : null);
     let cE = null;
     if (e) cE = 'ESTATUS EQUIPO' in pE ? (clase_('equipo', pE['ESTATUS EQUIPO']) || claseActual) : claseActual;
     let cL = null;
