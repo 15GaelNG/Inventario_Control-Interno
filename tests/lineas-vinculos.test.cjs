@@ -203,7 +203,7 @@ test('Líneas Telefónicas: Vínculos es un modo de la lista y abre las ventanas
   assert.match(js, /else if \(a\.tipo === 'resguardo'\) abrirResguardo\(\[a\.fila\], \{ estatus: a\.estatus \}\);/);
   assert.match(js, /else if \(a\.tipo === 'responsiva'\) abrirResponsiva\('equipo', a\.fila, a\.persona\);/);
   // Lo soltado llega ya elegido a la ventana de Vincular
-  assert.match(js, /mensaje: 'ELIGE UNA LÍNEA DISPONIBLE \(O EN USO DE ESTA PERSONA\)', valor: elegido\.linea \|\| '' \}/);
+  assert.match(js, /: 'ELIGE UNA LÍNEA DISPONIBLE \(O EN USO DE ESTA PERSONA\)',\s+valor: elegido\.linea \|\| /);
   assert.match(js, /mensaje: 'ELIGE UN NUCO SIN LÍNEA', valor: elegido\.nuco \|\| '' \}/);
   // El permiso y el espacio existen antes de la carga inicial (aplicarModoVista los usa al entrar)
   const permiso = js.indexOf('const puedeOperar = () => puedeEditarModulo(');

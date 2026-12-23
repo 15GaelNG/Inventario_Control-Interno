@@ -91,7 +91,11 @@ test('sin pedirlo, la responsiva sigue siendo obligatoria con el equipo en USO',
 
 test('la pantalla ofrece la responsiva más reciente con la misma regla', () => {
   const html = read('src/html/js/lineas-telefonicas-acciones.html');
-  assert.match(html, /campo\('_RESPONSIVA', 'Responsiva', 'lista', \{ opciones: \[RESPONSIVA_NUEVA, RESPONSIVA_RECIENTE\], valor: RESPONSIVA_NUEVA \}\)/);
+  assert.match(html, /campo\('_RESPONSIVA', 'Responsiva', 'lista', \{ opciones: \[RESPONSIVA_NUEVA, RESPONSIVA_RECIENTE\],\s+valor: suyas\.length \? RESPONSIVA_RECIENTE : RESPONSIVA_NUEVA \}\)/);
+  // Si la persona del equipo ya tiene su línea suelta en USO, solo se ofrece esa (y sola, ya elegida)
+  assert.match(html, /const suyas = conDueno && !elegido\.linea \? vinculables\.filter\(\(l\) => lineaYaEsDelEquipo\(l, equipoActual\)\) : \[\];/);
+  assert.match(html, /const lineasLibres = suyas\.length \? suyas : vinculables;/);
+  assert.match(html, /valor: elegido\.linea \|\| \(suyas\.length === 1 \? String\(suyas\[0\]\.numero\) : ''\)/);
   assert.match(html, /if \(!lineaYaEsDelEquipo\(linea, equipo\)\) \{/);
   assert.match(html, /datos\.sinResponsiva = true;\s+conResponsiva = false;/);
 });
